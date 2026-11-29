@@ -249,6 +249,22 @@ librechat:
           headers:
             Authorization: 'Bearer ${MCP_GITHUB_TOKEN}'
 
+        # context7
+        context7:
+          type: streamable-http
+          url: https://mcp.context7.com/mcp
+          requiresOAuth: false
+          headers:
+            Authorization: 'Bearer ${MCP_CONTEXT7_TOKEN}'
+
+        # exa
+        exa:
+          type: streamable-http
+          url: https://mcp.exa.ai/mcp
+          requiresOAuth: false
+          headers:
+            x-api-key: '${MCP_EXA_TOKEN}'
+
       endpoints:
         custom:
           - name: OpenRouter
@@ -514,6 +530,8 @@ credentialsSecret:
       MCP_STANDARDS_WORKFLOWS_TOKEN: /k3s-homelab/librechat/mcp/standards_workflows_token
       MCP_KANEO_API_KEY: /k3s-homelab/librechat/mcp/kaneo_api_key
       MCP_GITHUB_TOKEN: /k3s-homelab/librechat/mcp/github_token
+      MCP_CONTEXT7_TOKEN: /k3s-homelab/librechat/mcp/context7_token
+      MCP_EXA_TOKEN: /k3s-homelab/librechat/mcp/exa_token
       # SendGrid SMTP password (EMAIL_USERNAME is literally apikey, this is
       # the API key). Backs the email config in configEnv above
       EMAIL_PASSWORD: /k3s-homelab/librechat/email/sendgrid_api_key
