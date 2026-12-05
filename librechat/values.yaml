@@ -265,23 +265,27 @@ librechat:
           headers:
             Authorization: 'Bearer ${MCP_EXA_TOKEN}'
 
+
       speech:
         stt:
           openai:
             url: "https://openrouter.ai/api/v1/audio/transcriptions"
             apiKey: "${OPENROUTER_KEY}"
             model: "openai/whisper-large-v3"
+
         speechTab:
           conversationMode: false
           advancedMode: true
-          speechToText: true
+
+          speechToText:
+            engineSTT: "external"
+            languageSTT: "English (US)"
+            autoTranscribeAudio: true
+            decibelValue: -55
+            autoSendText: -1
+
           textToSpeech: false
 
-          engineSTT: "external"
-          languageTT: en
-
-          autoTranscribeAudio: false
-          autoSendText: -1
           
 
       endpoints:
