@@ -1,0 +1,83 @@
+{{- if .Values.tests.enabled }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "healthlog.fullname" . }}-test-connection"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    helm.sh/chart: {{ include "healthlog.chart" . }}
+    app.kubernetes.io/name: {{ include "healthlog.name" . }}-test
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    {{- if .Chart.AppVersion }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    {{- end }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: helm-test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  serviceAccountName: {{ include "healthlog.serviceAccountName" . }}
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 100
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test-healthlog
+      image: "{{ .Values.tests.image.repository }}:{{ .Values.tests.image.tag }}"
+      imagePullPolicy: {{ .Values.tests.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      command:
+        - /bin/sh
+        - -eu
+        - -c
+        - |
+          BASE_URL="http://{{ include "healthlog.fullname" . }}:{{ .Values.service.port }}"
+
+          echo "1. Checking /api/health returns HTTP 200..."
+          HEALTH_STATUS=$(curl -sS --retry 5 --retry-delay 2 --retry-connrefused -o /tmp/health.json -w '%{http_code}' --max-time 10 "${BASE_URL}/api/health")
+          cat /tmp/health.json && echo ""
+          test "${HEALTH_STATUS}" = "200"
+
+          echo "2. Checking /api/version returns HTTP 200 and valid version payload..."
+          VERSION_STATUS=$(curl -sS -o /tmp/version.json -w '%{http_code}' --max-time 10 "${BASE_URL}/api/version")
+          cat /tmp/version.json && echo ""
+          test "${VERSION_STATUS}" = "200"
+          grep -q '"version"' /tmp/version.json
+
+          echo "3. Checking unauthenticated access to protected API fails closed (401)..."
+          AUTH_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "${BASE_URL}/api/measurements")
+          echo "Protected route status: ${AUTH_STATUS}"
+          test "${AUTH_STATUS}" = "401"
+
+          echo "4. Checking Security headers (CSP, X-Content-Type-Options, X-Frame-Options) on /login..."
+          HEADERS=$(curl -sSL -D - -o /dev/null --max-time 10 "${BASE_URL}/login")
+          echo "${HEADERS}" | grep -iq "content-security-policy:"
+          echo "${HEADERS}" | grep -iq "x-content-type-options: nosniff"
+          echo "${HEADERS}" | grep -iq "x-frame-options: DENY"
+
+          echo "All HealthLog runtime checks passed!"
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      resources:
+        requests:
+          cpu: 50m
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+  volumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 16Mi
+{{- end }}

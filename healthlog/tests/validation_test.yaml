@@ -1,0 +1,220 @@
+suite: chart validation tests
+templates:
+  - deployment.yaml
+release:
+  name: healthlog
+  namespace: healthlog
+tests:
+  - it: fails when both secrets.existingSecret and secrets.eso.enabled are set
+    set:
+      secrets:
+        existingSecret: my-secret
+        eso:
+          enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "mutually exclusive"
+
+  - it: fails when neither secrets.existingSecret nor secrets.eso.enabled is configured
+    set:
+      secrets:
+        existingSecret: ""
+        eso:
+          enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive configuration is required"
+
+  - it: fails when ENCRYPTION_KEY and ENCRYPTION_KEYS are missing from ESO data
+    set:
+      secrets:
+        eso:
+          data:
+            ENCRYPTION_KEY: null
+            API_TOKEN_HMAC_KEY: /k3s-homelab/healthlog/credentials/api_token_hmac_key
+    asserts:
+      - failedTemplate:
+          errorPattern: "ENCRYPTION_KEY or ENCRYPTION_KEYS"
+
+  - it: fails when API_TOKEN_HMAC_KEY is missing from ESO data
+    set:
+      secrets:
+        eso:
+          data:
+            ENCRYPTION_KEY: /k3s-homelab/healthlog/credentials/encryption_key
+            API_TOKEN_HMAC_KEY: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "API_TOKEN_HMAC_KEY"
+
+  - it: fails when CNPG is disabled and DATABASE_URL is not mapped in ESO data
+    set:
+      cnpgDatabase:
+        enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "DATABASE_URL"
+
+  - it: rejects ENCRYPTION_KEY in configMap.data
+    set:
+      configMap:
+        data:
+          ENCRYPTION_KEY: "plaintext-not-allowed"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: rejects DATABASE_URL in configMap.data
+    set:
+      configMap:
+        data:
+          DATABASE_URL: "postgresql://user:pass@host/db"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: rejects SMTP_PASS and OIDC_CLIENT_SECRET in configMap.data
+    set:
+      configMap:
+        data:
+          OIDC_CLIENT_SECRET: "secret"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: rejects arbitrary *_PASSWORD key in configMap.data
+    set:
+      configMap:
+        data:
+          CUSTOM_PASSWORD: "secret"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: fails when configMap.existingName and configMap.data are both set
+    set:
+      configMap:
+        existingName: my-cm
+        data:
+          LOG_LEVEL: debug
+    asserts:
+      - failedTemplate:
+          errorPattern: "mutually exclusive"
+
+  - it: fails when traefik is disabled and config.appUrl is empty
+    set:
+      traefik:
+        ingressRoute:
+          enabled: false
+      config:
+        appUrl: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "config.appUrl is required"
+
+  - it: fails when traefik is enabled with an empty domain
+    set:
+      traefik:
+        ingressRoute:
+          enabled: true
+          domain: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "traefik.ingressRoute.domain is required"
+
+  - it: fails when createCertificate is true with an empty issuer
+    set:
+      traefik:
+        ingressRoute:
+          issuer: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "traefik.ingressRoute.issuer is required"
+
+  - it: fails when HPA is enabled in all mode
+    set:
+      mode: all
+      web:
+        autoscaling:
+          enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "requires mode=split"
+
+  - it: fails when replicaCount > 1 in all mode with RWO backup PVC
+    set:
+      mode: all
+      replicaCount: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: "ReadWriteOnce"
+
+  - it: fails when worker.replicaCount > 1 in split mode with RWO backup PVC
+    set:
+      mode: split
+      worker:
+        replicaCount: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: "ReadWriteOnce"
+
+  - it: fails when HPA minReplicas exceeds maxReplicas
+    set:
+      mode: split
+      web:
+        autoscaling:
+          enabled: true
+          minReplicas: 5
+          maxReplicas: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: "minReplicas cannot exceed"
+
+  - it: fails when HEALTHLOG_PROCESS_TYPE is set in configMap.data during split mode
+    set:
+      mode: split
+      configMap:
+        data:
+          HEALTHLOG_PROCESS_TYPE: "all"
+    asserts:
+      - failedTemplate:
+          errorPattern: "HEALTHLOG_PROCESS_TYPE"
+
+  - it: rejects mutable latest image tag by default
+    set:
+      image:
+        tag: latest
+    asserts:
+      - failedTemplate:
+          errorPattern: "Mutable image tag 'latest'"
+
+  - it: rejects malformed image.digest
+    set:
+      image:
+        digest: sha256:not-a-valid-hex-digest
+    asserts:
+      - failedTemplate:
+          errorPattern: "image.digest"
+
+  - it: rejects ESO remoteRef key without leading slash when validateSsmPaths is true
+    set:
+      secrets:
+        eso:
+          data:
+            ENCRYPTION_KEY: relative/path/without/slash
+            API_TOKEN_HMAC_KEY: /k3s-homelab/healthlog/credentials/api_token_hmac_key
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects setting both PDB minAvailable and maxUnavailable in split mode
+    set:
+      mode: split
+      web:
+        podDisruptionBudget:
+          enabled: true
+          minAvailable: 1
+          maxUnavailable: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: "mutually exclusive"

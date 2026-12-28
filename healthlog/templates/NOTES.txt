@@ -1,0 +1,21 @@
+HealthLog has been deployed!
+
+{{- if .Values.traefik.ingressRoute.enabled }}
+URL: {{ include "healthlog.appUrl" . }}
+{{- else }}
+Port-forward to access HealthLog locally:
+  kubectl --namespace {{ .Release.Namespace }} port-forward svc/{{ include "healthlog.fullname" . }} 3000:{{ .Values.service.port }}
+{{- end }}
+
+Configuration sources:
+- Mode:      {{ .Values.mode }}{{ if eq .Values.mode "split" }} (web: {{ include "healthlog.webDeploymentName" . }}, worker: {{ include "healthlog.workerDeploymentName" . }}){{ else }} (single Deployment: {{ include "healthlog.webDeploymentName" . }}){{ end }}
+- ConfigMap: {{ include "healthlog.configMapName" . }}{{ if .Values.configMap.existingName }} (pre-existing){{ else }} (chart-managed){{ end }}
+- Secret:    {{ include "healthlog.secretName" . }}{{ if .Values.secrets.existingSecret }} (pre-existing){{ else }} (ExternalSecret via {{ .Values.secrets.eso.secretStore.kind }}/{{ .Values.secrets.eso.secretStore.name }}){{ end }}
+{{- if .Values.cnpgDatabase.enabled }}
+- Database:  CNPG Cluster {{ include "healthlog.cnpgClusterName" . }} (DATABASE_URL from {{ include "healthlog.cnpgClusterName" . }}-app)
+{{- else }}
+- Database:  External PostgreSQL (DATABASE_URL from {{ include "healthlog.secretName" . }})
+{{- end }}
+
+Note: The first user that registers on a fresh instance is promoted to admin automatically.
+Keep an offline copy of your ENCRYPTION_KEY; encrypted data and backups cannot be read without it.

@@ -1,0 +1,149 @@
+suite: traefik ingressroute and certificate tests
+templates:
+  - ingressroute.yaml
+  - certificate.yaml
+release:
+  name: healthlog
+  namespace: healthlog
+tests:
+  - it: renders IngressRoute and Certificate with default domain and issuer
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: ingressroute.yaml
+      - hasDocuments:
+          count: 1
+        template: certificate.yaml
+      - isKind:
+          of: IngressRoute
+        template: ingressroute.yaml
+      - isAPIVersion:
+          of: traefik.io/v1alpha1
+        template: ingressroute.yaml
+      - equal:
+          path: metadata.name
+          value: healthlog-ingress-route
+        template: ingressroute.yaml
+      - equal:
+          path: spec.entryPoints
+          value:
+            - websecure
+        template: ingressroute.yaml
+      - equal:
+          path: spec.routes[0].match
+          value: "Host(`healthlog.intra.soernet.ca`) && PathPrefix(`/`)"
+        template: ingressroute.yaml
+      - equal:
+          path: spec.routes[0].observability
+          value:
+            accessLogs: false
+            metrics: true
+            tracing: true
+        template: ingressroute.yaml
+      - equal:
+          path: spec.routes[0].middlewares
+          value:
+            - name: healthlog-security-headers
+              namespace: healthlog
+        template: ingressroute.yaml
+      - equal:
+          path: spec.routes[0].services[0].name
+          value: healthlog
+        template: ingressroute.yaml
+      - equal:
+          path: spec.routes[0].services[0].port
+          value: 3000
+        template: ingressroute.yaml
+      - equal:
+          path: spec.routes[0].services[0].responseForwarding.flushInterval
+          value: 1ms
+        template: ingressroute.yaml
+      - equal:
+          path: spec.tls.secretName
+          value: healthlog-cert
+        template: ingressroute.yaml
+
+      - isKind:
+          of: Certificate
+        template: certificate.yaml
+      - isAPIVersion:
+          of: cert-manager.io/v1
+        template: certificate.yaml
+      - equal:
+          path: metadata.name
+          value: healthlog-cert
+        template: certificate.yaml
+      - equal:
+          path: spec.commonName
+          value: healthlog.intra.soernet.ca
+        template: certificate.yaml
+      - equal:
+          path: spec.dnsNames
+          value:
+            - healthlog.intra.soernet.ca
+        template: certificate.yaml
+      - equal:
+          path: spec.issuerRef
+          value:
+            kind: ClusterIssuer
+            name: letsencrypt-prod-cluster-issuer
+        template: certificate.yaml
+
+  - it: supports pre-existing TLS secret without creating Certificate
+    set:
+      traefik:
+        ingressRoute:
+          tls:
+            enabled: true
+            createCertificate: false
+            secretName: wildcard-soernet-cert
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: ingressroute.yaml
+      - hasDocuments:
+          count: 0
+        template: certificate.yaml
+      - equal:
+          path: spec.tls.secretName
+          value: wildcard-soernet-cert
+        template: ingressroute.yaml
+
+  - it: omits tls block and Certificate when tls.enabled is false
+    set:
+      traefik:
+        ingressRoute:
+          entryPoints:
+            - web
+          tls:
+            enabled: false
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: ingressroute.yaml
+      - hasDocuments:
+          count: 0
+        template: certificate.yaml
+      - isNull:
+          path: spec.tls
+        template: ingressroute.yaml
+      - equal:
+          path: spec.entryPoints
+          value:
+            - web
+        template: ingressroute.yaml
+
+  - it: skips IngressRoute and Certificate when traefik.ingressRoute.enabled is false
+    set:
+      config:
+        appUrl: "https://healthlog.example.com"
+      traefik:
+        ingressRoute:
+          enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: ingressroute.yaml
+      - hasDocuments:
+          count: 0
+        template: certificate.yaml

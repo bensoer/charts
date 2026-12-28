@@ -1,0 +1,91 @@
+suite: pdb and traefik security headers middleware tests
+templates:
+  - pdb.yaml
+  - middleware.yaml
+release:
+  name: healthlog
+  namespace: healthlog
+tests:
+  - it: skips PDB in all mode and renders default Traefik security headers Middleware
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: pdb.yaml
+      - hasDocuments:
+          count: 1
+        template: middleware.yaml
+      - isKind:
+          of: Middleware
+        template: middleware.yaml
+      - isAPIVersion:
+          of: traefik.io/v1alpha1
+        template: middleware.yaml
+      - equal:
+          path: metadata.name
+          value: healthlog-security-headers
+        template: middleware.yaml
+      - equal:
+          path: spec.headers.stsSeconds
+          value: 31536000
+        template: middleware.yaml
+      - equal:
+          path: spec.headers.contentTypeNosniff
+          value: true
+        template: middleware.yaml
+      - equal:
+          path: spec.headers.frameDeny
+          value: true
+        template: middleware.yaml
+      - equal:
+          path: spec.headers.referrerPolicy
+          value: no-referrer
+        template: middleware.yaml
+
+  - it: renders PDB in split mode targeting web pods
+    set:
+      mode: split
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: pdb.yaml
+      - isKind:
+          of: PodDisruptionBudget
+        template: pdb.yaml
+      - isAPIVersion:
+          of: policy/v1
+        template: pdb.yaml
+      - equal:
+          path: metadata.name
+          value: healthlog-web
+        template: pdb.yaml
+      - equal:
+          path: spec.minAvailable
+          value: 1
+        template: pdb.yaml
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: web
+        template: pdb.yaml
+
+  - it: supports maxUnavailable on PDB and disabling securityHeaders Middleware
+    set:
+      mode: split
+      web:
+        podDisruptionBudget:
+          minAvailable: null
+          maxUnavailable: 1
+      traefik:
+        ingressRoute:
+          securityHeaders:
+            enabled: false
+    asserts:
+      - isNull:
+          path: spec.minAvailable
+        template: pdb.yaml
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+        template: pdb.yaml
+      - hasDocuments:
+          count: 0
+        template: middleware.yaml

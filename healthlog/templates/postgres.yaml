@@ -1,0 +1,35 @@
+{{- if .Values.cnpgDatabase.enabled }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "healthlog.cnpgClusterName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "healthlog.labels" . | nindent 4 }}
+spec:
+  instances: {{ .Values.cnpgDatabase.instances }}
+  enableSuperuserAccess: {{ .Values.cnpgDatabase.enableSuperuserAccess }}
+  {{- if .Values.cnpgDatabase.imageName }}
+  imageName: {{ .Values.cnpgDatabase.imageName }}
+  {{- end }}
+
+  bootstrap:
+    initdb:
+      database: {{ .Values.cnpgDatabase.database }}
+      owner: {{ .Values.cnpgDatabase.owner }}
+      {{- if .Values.cnpgDatabase.grantCreateRole }}
+      postInitSQL:
+        - {{ printf "ALTER ROLE %s CREATEROLE;" .Values.cnpgDatabase.owner | quote }}
+      {{- end }}
+
+  {{- with .Values.cnpgDatabase.resources }}
+  resources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  storage:
+    size: {{ .Values.cnpgDatabase.size }}
+    {{- if .Values.cnpgDatabase.storageClass }}
+    storageClass: {{ .Values.cnpgDatabase.storageClass }}
+    {{- end }}
+{{- end }}

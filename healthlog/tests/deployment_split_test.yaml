@@ -1,0 +1,198 @@
+suite: deployment (split mode + HPA) tests
+templates:
+  - configmap.yaml
+  - deployment.yaml
+  - deployment-worker.yaml
+  - hpa.yaml
+  - service.yaml
+release:
+  name: healthlog
+  namespace: healthlog
+tests:
+  - it: renders separate web and worker Deployments with component-scoped Service selector
+    set:
+      mode: split
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: deployment.yaml
+      - hasDocuments:
+          count: 1
+        template: deployment-worker.yaml
+      - hasDocuments:
+          count: 0
+        template: hpa.yaml
+
+      # Web Deployment
+      - equal:
+          path: metadata.name
+          value: healthlog-web
+        template: deployment.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: web
+        template: deployment.yaml
+      - equal:
+          path: spec.replicas
+          value: 2
+        template: deployment.yaml
+      - equal:
+          path: spec.strategy.type
+          value: RollingUpdate
+        template: deployment.yaml
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: web
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HEALTHLOG_PROCESS_TYPE
+            value: "web"
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_CONNECTION_LIMIT
+            value: "12"
+        template: deployment.yaml
+      - notContains:
+          path: spec.template.spec.volumes
+          content:
+            name: backups
+            persistentVolumeClaim:
+              claimName: healthlog-backups
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: tmp
+            emptyDir:
+              sizeLimit: 4Gi
+        template: deployment.yaml
+
+      # Worker Deployment
+      - equal:
+          path: metadata.name
+          value: healthlog-worker
+        template: deployment-worker.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: worker
+        template: deployment-worker.yaml
+      - equal:
+          path: spec.replicas
+          value: 1
+        template: deployment-worker.yaml
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+        template: deployment-worker.yaml
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: worker
+        template: deployment-worker.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: HEALTHLOG_PROCESS_TYPE
+            value: "worker"
+        template: deployment-worker.yaml
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DB_CONNECTION_LIMIT
+            value: "8"
+        template: deployment-worker.yaml
+      - equal:
+          path: spec.template.spec.volumes[0]
+          value:
+            name: backups
+            persistentVolumeClaim:
+              claimName: healthlog-backups
+        template: deployment-worker.yaml
+      - isNotEmpty:
+          path: spec.template.spec.containers[0].startupProbe
+        template: deployment-worker.yaml
+      - isNotEmpty:
+          path: spec.template.spec.containers[0].livenessProbe
+        template: deployment-worker.yaml
+      - isNull:
+          path: spec.template.spec.containers[0].readinessProbe
+        template: deployment-worker.yaml
+
+      # Service targets ONLY web pods
+      - equal:
+          path: spec.selector["app.kubernetes.io/component"]
+          value: web
+        template: service.yaml
+
+  - it: renders HPA and omits web Deployment replicas when web.autoscaling.enabled is true
+    set:
+      mode: split
+      web:
+        autoscaling:
+          enabled: true
+          minReplicas: 2
+          maxReplicas: 6
+          targetCPUUtilizationPercentage: 75
+          targetMemoryUtilizationPercentage: 85
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: hpa.yaml
+      - isKind:
+          of: HorizontalPodAutoscaler
+        template: hpa.yaml
+      - isAPIVersion:
+          of: autoscaling/v2
+        template: hpa.yaml
+      - equal:
+          path: spec.scaleTargetRef
+          value:
+            apiVersion: apps/v1
+            kind: Deployment
+            name: healthlog-web
+        template: hpa.yaml
+      - equal:
+          path: spec.minReplicas
+          value: 2
+        template: hpa.yaml
+      - equal:
+          path: spec.maxReplicas
+          value: 6
+        template: hpa.yaml
+      - lengthEqual:
+          path: spec.metrics
+          count: 2
+        template: hpa.yaml
+      - isNull:
+          path: spec.replicas
+        template: deployment.yaml
+
+  - it: wires pre-existing ConfigMap and Secret into both web and worker in split mode
+    set:
+      mode: split
+      configMap:
+        existingName: ext-cm
+      secrets:
+        existingSecret: ext-sec
+        eso:
+          enabled: false
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef:
+                name: ext-cm
+            - secretRef:
+                name: ext-sec
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef:
+                name: ext-cm
+            - secretRef:
+                name: ext-sec
+        template: deployment-worker.yaml

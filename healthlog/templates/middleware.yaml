@@ -1,0 +1,17 @@
+{{- if and .Values.traefik.ingressRoute.enabled .Values.traefik.ingressRoute.securityHeaders.enabled }}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ include "healthlog.middlewareName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "healthlog.labels" . | nindent 4 }}
+spec:
+  headers:
+    stsSeconds: {{ int .Values.traefik.ingressRoute.securityHeaders.stsSeconds }}
+    stsIncludeSubdomains: {{ .Values.traefik.ingressRoute.securityHeaders.stsIncludeSubdomains }}
+    stsPreload: {{ .Values.traefik.ingressRoute.securityHeaders.stsPreload }}
+    contentTypeNosniff: {{ .Values.traefik.ingressRoute.securityHeaders.contentTypeNosniff }}
+    frameDeny: {{ .Values.traefik.ingressRoute.securityHeaders.frameDeny }}
+    referrerPolicy: {{ .Values.traefik.ingressRoute.securityHeaders.referrerPolicy | quote }}
+{{- end }}

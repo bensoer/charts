@@ -1,0 +1,19 @@
+{{- if and (eq .Values.mode "split") .Values.web.podDisruptionBudget.enabled (or .Values.web.autoscaling.enabled (gt (int .Values.web.replicaCount) 1)) }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "healthlog.webDeploymentName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "healthlog.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  {{- if ne .Values.web.podDisruptionBudget.minAvailable nil }}
+  minAvailable: {{ .Values.web.podDisruptionBudget.minAvailable }}
+  {{- else if ne .Values.web.podDisruptionBudget.maxUnavailable nil }}
+  maxUnavailable: {{ .Values.web.podDisruptionBudget.maxUnavailable }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "healthlog.webSelectorLabels" . | nindent 6 }}
+{{- end }}

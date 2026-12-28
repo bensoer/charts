@@ -1,0 +1,16 @@
+apiVersion: v2
+name: healthlog
+description: A Helm chart for self-hosted HealthLog personal health tracker
+type: application
+version: 0.1.0
+appVersion: "v1.50.3"
+home: https://docs.healthlog.dev/
+sources:
+  - https://github.com/MBombeck/HealthLog
+keywords:
+  - healthlog
+  - health
+  - self-hosted
+  - postgres
+  - cnpg
+  - traefik

@@ -1,0 +1,79 @@
+suite: runtime helm test pod tests
+templates:
+  - tests/test-connection.yaml
+release:
+  name: healthlog
+  namespace: healthlog
+tests:
+  - it: renders hardened runtime helm test Pod by default
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Pod
+      - equal:
+          path: metadata.name
+          value: healthlog-test-connection
+      - equal:
+          path: metadata.labels["app.kubernetes.io/name"]
+          value: healthlog-test
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: helm-test
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: test
+      - equal:
+          path: spec.restartPolicy
+          value: Never
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.enableServiceLinks
+          value: false
+      - equal:
+          path: spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.securityContext.seccompProfile.type
+          value: RuntimeDefault
+      - equal:
+          path: spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.containers[0].securityContext.capabilities.drop
+          value:
+            - ALL
+      - matchRegex:
+          path: spec.containers[0].command[3]
+          pattern: "--retry 5.*--retry-connrefused.*/api/health"
+      - matchRegex:
+          path: spec.containers[0].command[3]
+          pattern: "/api/version"
+      - matchRegex:
+          path: spec.containers[0].command[3]
+          pattern: "/api/measurements"
+      - matchRegex:
+          path: spec.containers[0].command[3]
+          pattern: "/login"
+      - matchRegex:
+          path: spec.containers[0].command[3]
+          pattern: "content-security-policy:"
+      - matchRegex:
+          path: spec.containers[0].command[3]
+          pattern: "x-content-type-options: nosniff"
+      - matchRegex:
+          path: spec.containers[0].command[3]
+          pattern: "x-frame-options: DENY"
+
+  - it: skips rendering runtime helm test Pod when tests.enabled is false
+    set:
+      tests:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
