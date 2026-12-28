@@ -154,8 +154,8 @@ config:
     issuerUrl: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
     scopes: "openid email profile"
     buttonLabel: "Sign in with SSO"
-    # Set true to disable password/passkey login server-side after confirming SSO works.
-    only: false
+    # Disable password/passkey login and local registration server-side (SSO only).
+    only: true
 
 configMap:
   # Name of a pre-existing ConfigMap containing all non-sensitive HealthLog env vars.
