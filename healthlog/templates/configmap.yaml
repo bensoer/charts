@@ -36,6 +36,22 @@
 {{- $_ := set $defaults "OIDC_ONLY" "true" -}}
 {{- end }}
 {{- end }}
+{{- if .Values.config.smtp.enabled }}
+{{- $_ := set $defaults "SMTP_HOST" .Values.config.smtp.host -}}
+{{- $_ := set $defaults "SMTP_PORT" (printf "%d" (int .Values.config.smtp.port)) -}}
+{{- $_ := set $defaults "SMTP_SECURE" (ternary "true" "false" .Values.config.smtp.secure) -}}
+{{- $_ := set $defaults "SMTP_FROM" .Values.config.smtp.from -}}
+{{- end }}
+{{- if .Values.config.backupS3.enabled }}
+{{- $_ := set $defaults "BACKUP_S3_ENDPOINT" .Values.config.backupS3.endpoint -}}
+{{- $_ := set $defaults "BACKUP_S3_BUCKET" .Values.config.backupS3.bucket -}}
+{{- if .Values.config.backupS3.region }}
+{{- $_ := set $defaults "BACKUP_S3_REGION" .Values.config.backupS3.region -}}
+{{- end }}
+{{- if .Values.config.backupS3.retentionDays }}
+{{- $_ := set $defaults "BACKUP_RETENTION_DAYS" (printf "%d" (int .Values.config.backupS3.retentionDays)) -}}
+{{- end }}
+{{- end }}
 {{- $merged := merge (deepCopy .Values.configMap.data) $defaults -}}
 apiVersion: v1
 kind: ConfigMap

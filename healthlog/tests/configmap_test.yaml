@@ -68,6 +68,30 @@ tests:
       - equal:
           path: data.OIDC_ONLY
           value: "true"
+      - equal:
+          path: data.SMTP_HOST
+          value: "smtp.sendgrid.net"
+      - equal:
+          path: data.SMTP_PORT
+          value: "465"
+      - equal:
+          path: data.SMTP_SECURE
+          value: "true"
+      - equal:
+          path: data.SMTP_FROM
+          value: "healthlog@projectterris.com"
+      - equal:
+          path: data.BACKUP_S3_ENDPOINT
+          value: "https://s3.us-east-1.amazonaws.com"
+      - equal:
+          path: data.BACKUP_S3_BUCKET
+          value: "pt-healthlog-data"
+      - equal:
+          path: data.BACKUP_S3_REGION
+          value: "us-east-1"
+      - equal:
+          path: data.BACKUP_RETENTION_DAYS
+          value: "30"
 
   - it: omits HEALTHLOG_PROCESS_TYPE and DB_CONNECTION_LIMIT in split mode
     set:
@@ -190,3 +214,22 @@ tests:
     asserts:
       - isNull:
           path: data.OIDC_ONLY
+
+  - it: omits SMTP and S3 backup keys when disabled
+    set:
+      config:
+        smtp:
+          enabled: false
+        backupS3:
+          enabled: false
+    asserts:
+      - isNull:
+          path: data.SMTP_HOST
+      - isNull:
+          path: data.SMTP_PORT
+      - isNull:
+          path: data.SMTP_FROM
+      - isNull:
+          path: data.BACKUP_S3_ENDPOINT
+      - isNull:
+          path: data.BACKUP_S3_BUCKET

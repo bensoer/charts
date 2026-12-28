@@ -57,6 +57,11 @@ spec:
         - protocol: TCP
           port: 443
     {{- end }}
+    {{- if .Values.config.smtp.enabled }}
+    - ports:
+        - protocol: TCP
+          port: {{ int .Values.config.smtp.port }}
+    {{- end }}
     {{- with .Values.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
@@ -101,6 +106,11 @@ spec:
     - ports:
         - protocol: TCP
           port: 443
+    {{- end }}
+    {{- if .Values.config.smtp.enabled }}
+    - ports:
+        - protocol: TCP
+          port: {{ int .Values.config.smtp.port }}
     {{- end }}
     {{- with .Values.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}
