@@ -2,7 +2,7 @@ apiVersion: v2
 name: healthlog
 description: A Helm chart for self-hosted HealthLog personal health tracker
 type: application
-version: 0.2.0
+version: 0.2.1
 appVersion: "v1.50.3"
 home: https://docs.healthlog.dev/
 sources:

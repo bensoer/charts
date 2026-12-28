@@ -65,8 +65,9 @@ tests:
       - equal:
           path: data.OIDC_BUTTON_LABEL
           value: "Sign in with SSO"
-      - isNull:
+      - equal:
           path: data.OIDC_ONLY
+          value: "true"
 
   - it: omits HEALTHLOG_PROCESS_TYPE and DB_CONNECTION_LIMIT in split mode
     set:
@@ -180,13 +181,12 @@ tests:
       - isNull:
           path: data.OIDC_ONLY
 
-  - it: sets OIDC_ONLY=true when config.oidc.only is enabled
+  - it: omits OIDC_ONLY when config.oidc.only is false
     set:
       config:
         oidc:
           enabled: true
-          only: true
+          only: false
     asserts:
-      - equal:
+      - isNull:
           path: data.OIDC_ONLY
-          value: "true"
