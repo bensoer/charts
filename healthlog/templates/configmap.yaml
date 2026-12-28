@@ -28,6 +28,14 @@
 {{- if .Values.config.ipGeoLookupDisabled }}
 {{- $_ := set $defaults "IP_GEO_LOOKUP_DISABLED" "1" -}}
 {{- end }}
+{{- if .Values.config.oidc.enabled }}
+{{- $_ := set $defaults "OIDC_ISSUER_URL" .Values.config.oidc.issuerUrl -}}
+{{- $_ := set $defaults "OIDC_SCOPES" .Values.config.oidc.scopes -}}
+{{- $_ := set $defaults "OIDC_BUTTON_LABEL" .Values.config.oidc.buttonLabel -}}
+{{- if .Values.config.oidc.only }}
+{{- $_ := set $defaults "OIDC_ONLY" "true" -}}
+{{- end }}
+{{- end }}
 {{- $merged := merge (deepCopy .Values.configMap.data) $defaults -}}
 apiVersion: v1
 kind: ConfigMap

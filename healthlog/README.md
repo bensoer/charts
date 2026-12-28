@@ -22,6 +22,8 @@ Helm chart for self-hosting [HealthLog](https://docs.healthlog.dev/) on Kubernet
 | --- | --- | --- |
 | `ENCRYPTION_KEY` | `/k3s-homelab/healthlog/credentials/encryption_key` | 64 hex chars (`openssl rand -hex 32`) |
 | `API_TOKEN_HMAC_KEY` | `/k3s-homelab/healthlog/credentials/api_token_hmac_key` | 64 hex chars (`openssl rand -hex 32`) |
+| `OIDC_CLIENT_ID` | `/k3s-homelab/healthlog/oauth/client_id` | AWS Cognito App Client ID (when `config.oidc.enabled: true`) |
+| `OIDC_CLIENT_SECRET` | `/k3s-homelab/healthlog/oauth/client_secret` | AWS Cognito App Client Secret (when `config.oidc.enabled: true`) |
 
 Additional optional sensitive environment variables (e.g., `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `SMTP_USER`, `SMTP_PASS`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BACKUP_ENCRYPTION_KEY`) can be mapped under `secrets.eso.data`.
 
