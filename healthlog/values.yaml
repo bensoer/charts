@@ -173,6 +173,12 @@ config:
     bucket: "pt-healthlog-data"
     region: "us-east-1"
     retentionDays: 30
+  # AI provider settings (API keys are configured in the HealthLog UI and stored
+  # AES-256-GCM encrypted in Postgres — HealthLog does not read AI keys from env vars).
+  ai:
+    # Comma-joined bare hostnames allowed for the Admin > Coach shared AI base URL.
+    adminBaseUrlAllowlist:
+      - openrouter.ai
 
 configMap:
   # Name of a pre-existing ConfigMap containing all non-sensitive HealthLog env vars.

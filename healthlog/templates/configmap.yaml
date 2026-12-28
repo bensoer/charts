@@ -52,6 +52,9 @@
 {{- $_ := set $defaults "BACKUP_RETENTION_DAYS" (printf "%d" (int .Values.config.backupS3.retentionDays)) -}}
 {{- end }}
 {{- end }}
+{{- if .Values.config.ai.adminBaseUrlAllowlist }}
+{{- $_ := set $defaults "ADMIN_AI_BASE_URL_ALLOWLIST" (join "," .Values.config.ai.adminBaseUrlAllowlist) -}}
+{{- end }}
 {{- $merged := merge (deepCopy .Values.configMap.data) $defaults -}}
 apiVersion: v1
 kind: ConfigMap

@@ -200,6 +200,16 @@
             "region": { "type": "string" },
             "retentionDays": { "type": "integer", "minimum": 1 }
           }
+        },
+        "ai": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "adminBaseUrlAllowlist": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
         }
       }
     },
