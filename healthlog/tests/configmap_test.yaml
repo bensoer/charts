@@ -79,7 +79,7 @@ tests:
           value: "true"
       - equal:
           path: data.SMTP_FROM
-          value: "healthlog@projectterris.com"
+          value: "support@projectterris.com"
       - equal:
           path: data.BACKUP_S3_ENDPOINT
           value: "https://s3.us-east-1.amazonaws.com"
