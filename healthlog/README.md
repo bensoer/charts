@@ -29,6 +29,7 @@ Helm chart for self-hosting [HealthLog](https://docs.healthlog.dev/) on Kubernet
 | `BACKUP_ENCRYPTION_KEY` | `/k3s-homelab/healthlog/s3/backup_encryption_key` | Separate 64-hex-char AES-256-GCM key for off-host backups |
 | `SMTP_USER` | `/k3s-homelab/healthlog/smtp/username` | SendGrid SMTP username (`apikey`) |
 | `SMTP_PASS` | `/k3s-homelab/healthlog/smtp/password` | SendGrid API key |
+| `MAXMIND_LICENSE_KEY` | `/k3s-homelab/healthlog/geolite2/maxmind_license_key` | MaxMind GeoLite2 license key for offline IP geolocation |
 
 Additional optional sensitive environment variables (e.g., `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `SMTP_USER`, `SMTP_PASS`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BACKUP_ENCRYPTION_KEY`) can be mapped under `secrets.eso.data`.
 
