@@ -156,6 +156,29 @@ config:
     buttonLabel: "Sign in with SSO"
     # Disable password/passkey login and local registration server-side (SSO only).
     only: true
+  # SMTP email notification channel (non-sensitive fields only).
+  # SMTP_USER and SMTP_PASS must be supplied via secrets.eso.data or secrets.existingSecret.
+  smtp:
+    enabled: true
+    host: "smtp.sendgrid.net"
+    port: 465
+    secure: true
+    from: "support@projectterris.com"
+  # Off-host encrypted S3 backups (non-sensitive fields only).
+  # BACKUP_S3_ACCESS_KEY, BACKUP_S3_SECRET_KEY, and BACKUP_ENCRYPTION_KEY must be
+  # supplied via secrets.eso.data or secrets.existingSecret.
+  backupS3:
+    enabled: true
+    endpoint: "https://s3.us-east-1.amazonaws.com"
+    bucket: "pt-healthlog-data"
+    region: "us-east-1"
+    retentionDays: 30
+  # AI provider settings (API keys are configured in the HealthLog UI and stored
+  # AES-256-GCM encrypted in Postgres — HealthLog does not read AI keys from env vars).
+  ai:
+    # Comma-joined bare hostnames allowed for the Admin > Coach shared AI base URL.
+    adminBaseUrlAllowlist:
+      - openrouter.ai
 
 configMap:
   # Name of a pre-existing ConfigMap containing all non-sensitive HealthLog env vars.
@@ -193,6 +216,11 @@ secrets:
       API_TOKEN_HMAC_KEY: /k3s-homelab/healthlog/credentials/api_token_hmac_key
       OIDC_CLIENT_ID: /k3s-homelab/healthlog/oauth/client_id
       OIDC_CLIENT_SECRET: /k3s-homelab/healthlog/oauth/client_secret
+      BACKUP_S3_ACCESS_KEY: /k3s-homelab/healthlog/s3/access_key
+      BACKUP_S3_SECRET_KEY: /k3s-homelab/healthlog/s3/secret_key
+      BACKUP_ENCRYPTION_KEY: /k3s-homelab/healthlog/s3/backup_encryption_key
+      SMTP_USER: /k3s-homelab/healthlog/smtp/username
+      SMTP_PASS: /k3s-homelab/healthlog/smtp/password
 
 # CloudNativePG (CNPG) PostgreSQL cluster.
 # When enabled, DATABASE_URL is automatically injected from the CNPG-managed

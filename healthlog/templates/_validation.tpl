@@ -151,4 +151,37 @@ Included once from deployment.yaml so all checks run on helm template / lint / i
   {{- end -}}
 {{- end -}}
 
+{{/* 7. Validate SMTP configuration */}}
+{{- if .Values.config.smtp.enabled -}}
+  {{- if not .Values.config.smtp.host -}}
+    {{- fail "config.smtp.host is required when config.smtp.enabled is true" -}}
+  {{- end -}}
+  {{- if not .Values.config.smtp.from -}}
+    {{- fail "config.smtp.from is required when config.smtp.enabled is true" -}}
+  {{- end -}}
+{{- end -}}
+
+{{/* 8. Validate S3 off-host backup configuration */}}
+{{- if .Values.config.backupS3.enabled -}}
+  {{- if not .Values.config.backupS3.endpoint -}}
+    {{- fail "config.backupS3.endpoint is required when config.backupS3.enabled is true" -}}
+  {{- end -}}
+  {{- if not (or (hasPrefix "https://" .Values.config.backupS3.endpoint) (hasPrefix "http://" .Values.config.backupS3.endpoint)) -}}
+    {{- fail (printf "config.backupS3.endpoint %q must start with https:// or http://" .Values.config.backupS3.endpoint) -}}
+  {{- end -}}
+  {{- if not .Values.config.backupS3.bucket -}}
+    {{- fail "config.backupS3.bucket is required when config.backupS3.enabled is true" -}}
+  {{- end -}}
+  {{- if .Values.secrets.eso.enabled -}}
+    {{- range $reqKey := list "BACKUP_S3_ACCESS_KEY" "BACKUP_S3_SECRET_KEY" "BACKUP_ENCRYPTION_KEY" -}}
+      {{- if not (hasKey $.Values.secrets.eso.data $reqKey) -}}
+        {{- fail (printf "secrets.eso.data must include %s when config.backupS3.enabled and secrets.eso.enabled are true" $reqKey) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if and (hasKey .Values.secrets.eso.data "ENCRYPTION_KEY") (eq (index .Values.secrets.eso.data "BACKUP_ENCRYPTION_KEY") (index .Values.secrets.eso.data "ENCRYPTION_KEY")) -}}
+      {{- fail "secrets.eso.data.BACKUP_ENCRYPTION_KEY must not point to the same secret as ENCRYPTION_KEY" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
 {{- end -}}

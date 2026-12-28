@@ -258,3 +258,43 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "OIDC_CLIENT_SECRET"
+
+  - it: fails when config.smtp.enabled is true with an empty host
+    set:
+      config:
+        smtp:
+          enabled: true
+          host: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "config.smtp.host is required"
+
+  - it: fails when config.backupS3.enabled is true with an empty bucket
+    set:
+      config:
+        backupS3:
+          enabled: true
+          bucket: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "config.backupS3.bucket is required"
+
+  - it: fails when config.backupS3.enabled is true and BACKUP_ENCRYPTION_KEY is missing from ESO data
+    set:
+      secrets:
+        eso:
+          data:
+            BACKUP_ENCRYPTION_KEY: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "BACKUP_ENCRYPTION_KEY"
+
+  - it: fails when BACKUP_ENCRYPTION_KEY points to the same SSM path as ENCRYPTION_KEY
+    set:
+      secrets:
+        eso:
+          data:
+            BACKUP_ENCRYPTION_KEY: /k3s-homelab/healthlog/credentials/encryption_key
+    asserts:
+      - failedTemplate:
+          errorPattern: "must not point to the same secret as ENCRYPTION_KEY"

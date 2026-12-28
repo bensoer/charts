@@ -61,6 +61,13 @@ tests:
           path: spec.ingress[1].ports[0].port
           value: 8000
         documentIndex: 1
+      - contains:
+          path: spec.egress
+          content:
+            ports:
+              - protocol: TCP
+                port: 465
+        documentIndex: 0
 
   - it: renders web, worker (deny-all ingress), and CNPG NetworkPolicies in split mode
     set:
