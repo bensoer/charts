@@ -218,3 +218,43 @@ tests:
     asserts:
       - failedTemplate:
           errorPattern: "mutually exclusive"
+
+  - it: fails when config.oidc.enabled is true with an empty issuerUrl
+    set:
+      config:
+        oidc:
+          enabled: true
+          issuerUrl: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "config.oidc.issuerUrl is required"
+
+  - it: fails when config.oidc.issuerUrl lacks http(s) scheme
+    set:
+      config:
+        oidc:
+          enabled: true
+          issuerUrl: "cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with https:// or http://"
+
+  - it: fails when config.oidc.enabled is true and OIDC_CLIENT_ID is missing from ESO data
+    set:
+      secrets:
+        eso:
+          data:
+            OIDC_CLIENT_ID: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "OIDC_CLIENT_ID"
+
+  - it: fails when config.oidc.enabled is true and OIDC_CLIENT_SECRET is missing from ESO data
+    set:
+      secrets:
+        eso:
+          data:
+            OIDC_CLIENT_SECRET: null
+    asserts:
+      - failedTemplate:
+          errorPattern: "OIDC_CLIENT_SECRET"

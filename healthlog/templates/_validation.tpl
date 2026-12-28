@@ -133,4 +133,22 @@ Included once from deployment.yaml so all checks run on helm template / lint / i
   {{- end -}}
 {{- end -}}
 
+{{/* 6. Validate OIDC SSO configuration */}}
+{{- if .Values.config.oidc.enabled -}}
+  {{- if not .Values.config.oidc.issuerUrl -}}
+    {{- fail "config.oidc.issuerUrl is required when config.oidc.enabled is true" -}}
+  {{- end -}}
+  {{- if not (or (hasPrefix "https://" .Values.config.oidc.issuerUrl) (hasPrefix "http://" .Values.config.oidc.issuerUrl)) -}}
+    {{- fail (printf "config.oidc.issuerUrl %q must start with https:// or http://" .Values.config.oidc.issuerUrl) -}}
+  {{- end -}}
+  {{- if .Values.secrets.eso.enabled -}}
+    {{- if not (hasKey .Values.secrets.eso.data "OIDC_CLIENT_ID") -}}
+      {{- fail "secrets.eso.data must include OIDC_CLIENT_ID when config.oidc.enabled and secrets.eso.enabled are true" -}}
+    {{- end -}}
+    {{- if not (hasKey .Values.secrets.eso.data "OIDC_CLIENT_SECRET") -}}
+      {{- fail "secrets.eso.data must include OIDC_CLIENT_SECRET when config.oidc.enabled and secrets.eso.enabled are true" -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+
 {{- end -}}

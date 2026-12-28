@@ -167,7 +167,18 @@
         "logLevel": { "type": "string", "enum": ["trace", "debug", "info", "warn", "error", "fatal", ""] },
         "passwordBreachCheckDisabled": { "type": "boolean" },
         "updateCheckDisabled": { "type": "boolean" },
-        "ipGeoLookupDisabled": { "type": "boolean" }
+        "ipGeoLookupDisabled": { "type": "boolean" },
+        "oidc": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "issuerUrl": { "type": "string" },
+            "scopes": { "type": "string", "minLength": 1 },
+            "buttonLabel": { "type": "string", "minLength": 1 },
+            "only": { "type": "boolean" }
+          }
+        }
       }
     },
     "configMap": {

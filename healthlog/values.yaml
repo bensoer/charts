@@ -147,6 +147,15 @@ config:
   passwordBreachCheckDisabled: false
   updateCheckDisabled: false
   ipGeoLookupDisabled: false
+  # OpenID Connect (OIDC) SSO configuration (non-sensitive fields only).
+  # OIDC_CLIENT_ID and OIDC_CLIENT_SECRET must be supplied via secrets.eso.data or secrets.existingSecret.
+  oidc:
+    enabled: true
+    issuerUrl: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
+    scopes: "openid email profile"
+    buttonLabel: "Sign in with SSO"
+    # Set true to disable password/passkey login server-side after confirming SSO works.
+    only: false
 
 configMap:
   # Name of a pre-existing ConfigMap containing all non-sensitive HealthLog env vars.
@@ -182,6 +191,8 @@ secrets:
     data:
       ENCRYPTION_KEY: /k3s-homelab/healthlog/credentials/encryption_key
       API_TOKEN_HMAC_KEY: /k3s-homelab/healthlog/credentials/api_token_hmac_key
+      OIDC_CLIENT_ID: /k3s-homelab/healthlog/oauth/client_id
+      OIDC_CLIENT_SECRET: /k3s-homelab/healthlog/oauth/client_secret
 
 # CloudNativePG (CNPG) PostgreSQL cluster.
 # When enabled, DATABASE_URL is automatically injected from the CNPG-managed

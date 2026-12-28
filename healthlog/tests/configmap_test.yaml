@@ -56,6 +56,17 @@ tests:
       - equal:
           path: data.LOG_LEVEL
           value: "info"
+      - equal:
+          path: data.OIDC_ISSUER_URL
+          value: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
+      - equal:
+          path: data.OIDC_SCOPES
+          value: "openid email profile"
+      - equal:
+          path: data.OIDC_BUTTON_LABEL
+          value: "Sign in with SSO"
+      - isNull:
+          path: data.OIDC_ONLY
 
   - it: omits HEALTHLOG_PROCESS_TYPE and DB_CONNECTION_LIMIT in split mode
     set:
@@ -153,3 +164,29 @@ tests:
       - equal:
           path: data.IP_GEO_LOOKUP_DISABLED
           value: "1"
+
+  - it: omits OIDC keys when config.oidc.enabled is false and sets OIDC_ONLY when only is true
+    set:
+      config:
+        oidc:
+          enabled: false
+    asserts:
+      - isNull:
+          path: data.OIDC_ISSUER_URL
+      - isNull:
+          path: data.OIDC_SCOPES
+      - isNull:
+          path: data.OIDC_BUTTON_LABEL
+      - isNull:
+          path: data.OIDC_ONLY
+
+  - it: sets OIDC_ONLY=true when config.oidc.only is enabled
+    set:
+      config:
+        oidc:
+          enabled: true
+          only: true
+    asserts:
+      - equal:
+          path: data.OIDC_ONLY
+          value: "true"
