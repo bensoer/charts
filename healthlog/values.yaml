@@ -1,0 +1,314 @@
+# Default values for healthlog.
+# See https://docs.healthlog.dev/reference/environment-variables/ for all HealthLog settings.
+
+# Deployment mode:
+#   "all"   — Single Deployment running both Next.js HTTP server and pg-boss worker (default).
+#   "split" — Separate web (horizontally scalable, RollingUpdate, optional HPA/PDB) and
+#             worker (1 replica, Recreate, owns backups PVC) Deployments.
+mode: all
+
+# Used when mode is "all".
+replicaCount: 1
+
+image:
+  repository: ghcr.io/mbombeck/healthlog
+  pullPolicy: IfNotPresent
+  # Overrides the image tag whose default is the chart appVersion.
+  tag: ""
+  # Optional immutable image digest (e.g. "sha256:..."). When set, takes precedence over tag.
+  digest: ""
+  # Mutable ":latest" tags are rejected by chart validation unless explicitly opted in.
+  allowLatestTag: false
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Deployment update strategy (mode: all). Recreate avoids RWO PVC multi-attach issues and
+# prevents concurrent Prisma migrations during upgrades.
+strategy:
+  type: Recreate
+
+# HealthLog recommends a 45s graceful shutdown window for in-flight jobs.
+terminationGracePeriodSeconds: 45
+
+# Prevent Kubernetes from injecting unrelated Service *_PORT env vars into pods.
+enableServiceLinks: false
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+podLabels: {}
+
+# Restricted Pod Security Standard defaults matching HealthLog's nextjs:nodejs (1001:1001) image user.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1001
+  runAsGroup: 1001
+  fsGroup: 1001
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# Bounded emptyDir volumes required when securityContext.readOnlyRootFilesystem is true.
+# /tmp holds Apple Health export.zip uploads (up to 1.5 GB) + unpacked export.xml.
+ephemeralVolumes:
+  tmp:
+    enabled: true
+    sizeLimit: 4Gi
+  nextCache:
+    enabled: true
+    sizeLimit: 256Mi
+  geolite2:
+    enabled: true
+    sizeLimit: 256Mi
+
+service:
+  type: ClusterIP
+  port: 3000
+  annotations: {}
+
+# Process-specific settings used when mode is "split".
+web:
+  replicaCount: 2
+  strategy:
+    type: RollingUpdate
+  # HealthLog recommends >= 8 connections per web replica.
+  dbConnectionLimit: 12
+  resources:
+    requests:
+      cpu: 100m
+      memory: 1536Mi
+      ephemeral-storage: 256Mi
+    limits:
+      memory: 1536Mi
+      ephemeral-storage: 4Gi
+  autoscaling:
+    enabled: false
+    minReplicas: 2
+    maxReplicas: 5
+    targetCPUUtilizationPercentage: 80
+    # targetMemoryUtilizationPercentage: 80
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+    # maxUnavailable: 1
+  topologySpreadConstraints: []
+
+worker:
+  # HealthLog recommends running exactly 1 worker per database.
+  replicaCount: 1
+  strategy:
+    type: Recreate
+  # HealthLog recommends 8 connections for the worker.
+  dbConnectionLimit: 8
+  resources:
+    requests:
+      cpu: 100m
+      memory: 1536Mi
+      ephemeral-storage: 256Mi
+    limits:
+      memory: 1536Mi
+      ephemeral-storage: 4Gi
+
+# Non-sensitive application configuration rendered into a ConfigMap.
+# Ignored when configMap.existingName is set.
+config:
+  # Public URL of the instance (sets both APP_URL and NEXT_PUBLIC_APP_URL).
+  # When empty and traefik.ingressRoute.enabled is true, defaults to
+  # https://<traefik.ingressRoute.domain>.
+  appUrl: ""
+  # Reverse proxy X-Forwarded-For hop count (1 for Traefik alone, 2 behind Cloudflare + Traefik).
+  trustProxyHops: 1
+  # Database pool settings (dbConnectionLimit is used in "all" mode; in "split" mode,
+  # web.dbConnectionLimit and worker.dbConnectionLimit are applied per Deployment).
+  dbConnectionLimit: 20
+  dbPoolTimeout: 20
+  # Nightly and pre-migration database dumps written to persistence mount.
+  dbBackupEnabled: true
+  dbBackupBeforeMigrate: true
+  dbBackupDir: /var/lib/healthlog/backups
+  dbBackupSchedule: "30 1 * * *"
+  dbBackupKeep: 7
+  # Structured log level (trace, debug, info, warn, error, fatal).
+  logLevel: info
+  # Privacy egress switches (set true to disable default outbound checks).
+  passwordBreachCheckDisabled: false
+  updateCheckDisabled: false
+  ipGeoLookupDisabled: false
+
+configMap:
+  # Name of a pre-existing ConfigMap containing all non-sensitive HealthLog env vars.
+  # When set, this chart will not create a ConfigMap and config/configMap.data are not rendered.
+  existingName: ""
+  # Extra annotations for the chart-managed ConfigMap.
+  annotations: {}
+  # Additional non-sensitive environment variables to include in the chart-managed ConfigMap.
+  # Sensitive keys (e.g., ENCRYPTION_KEY, API_TOKEN_HMAC_KEY, DATABASE_URL, *_SECRET, *_PASSWORD)
+  # are rejected by chart validation and must be supplied via secrets.existingSecret or secrets.eso.
+  data: {}
+
+# Sensitive configuration.
+# Sensitive values CANNOT be set in values.yaml. Supply them ONLY via:
+#   1. ESO ExternalSecret (secrets.eso.enabled: true), OR
+#   2. A pre-existing Kubernetes Secret (secrets.existingSecret: "<name>", secrets.eso.enabled: false).
+secrets:
+  # Name of a pre-existing Secret containing ENCRYPTION_KEY (or ENCRYPTION_KEYS),
+  # API_TOKEN_HMAC_KEY, and any optional integration secrets (plus DATABASE_URL if
+  # cnpgDatabase.enabled is false). Mutually exclusive with secrets.eso.enabled.
+  existingSecret: ""
+  eso:
+    enabled: true
+    refreshPolicy: OnChange
+    # Retain keeps the synced Kubernetes Secret if the ExternalSecret is accidentally deleted.
+    deletionPolicy: Retain
+    # Enforce leading "/" on remoteRef keys (standard for AWS SSM Parameter Store paths).
+    validateSsmPaths: true
+    secretStore:
+      name: aws-use1-parameter-store-cluster-secret-store
+      kind: ClusterSecretStore
+    # Map of Kubernetes Secret key (env var name) -> AWS SSM Parameter Store path.
+    data:
+      ENCRYPTION_KEY: /k3s-homelab/healthlog/credentials/encryption_key
+      API_TOKEN_HMAC_KEY: /k3s-homelab/healthlog/credentials/api_token_hmac_key
+
+# CloudNativePG (CNPG) PostgreSQL cluster.
+# When enabled, DATABASE_URL is automatically injected from the CNPG-managed
+# <cluster-name>-app Secret (key: uri).
+cnpgDatabase:
+  enabled: true
+  # Optional explicit CNPG cluster name. Defaults to <fullname>-cluster.
+  clusterName: ""
+  # Optional PostgreSQL image override (HealthLog supports PostgreSQL 16, 18, or 19).
+  imageName: ""
+  database: healthlog
+  owner: healthlog
+  storageClass: synology-nas-csi-iscsi-retain
+  size: 10Gi
+  instances: 1
+  # HealthLog never requires PostgreSQL superuser privileges.
+  enableSuperuserAccess: false
+  # Grant CREATEROLE to the owner role so HealthLog v1.47+ can automatically drop down
+  # to its restricted least-privilege healthlog_app_* runtime role.
+  grantCreateRole: true
+  # Verify TLS connections to CNPG Postgres using the auto-generated <cluster>-ca Secret.
+  tls:
+    enabled: true
+  resources: {}
+
+# Persistent storage for nightly and pre-migration database dumps (/var/lib/healthlog/backups).
+persistence:
+  enabled: true
+  existingClaim: ""
+  annotations: {}
+  storageClass: synology-nas-csi-iscsi-retain
+  accessMode: ReadWriteOnce
+  size: 5Gi
+
+# HealthLog requires at least 1536Mi of memory (documented supported floor for Node heap).
+resources:
+  requests:
+    cpu: 100m
+    memory: 1536Mi
+    ephemeral-storage: 256Mi
+  limits:
+    memory: 1536Mi
+    ephemeral-storage: 4Gi
+
+# First boot and upgrades run Prisma migrations (up to 10m start period).
+startupProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 60
+
+livenessProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  periodSeconds: 30
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /api/health
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+traefik:
+  ingressRoute:
+    enabled: true
+    domain: healthlog.intra.soernet.ca
+    entryPoints:
+      - websecure
+    issuer: letsencrypt-prod-cluster-issuer
+    issuerKind: ClusterIssuer
+    tls:
+      enabled: true
+      createCertificate: true
+      # Optional explicit TLS Secret name. Defaults to <fullname>-cert.
+      secretName: ""
+    # HealthLog warns that Traefik access logs record credential-in-path URLs
+    # (/api/cycle/feed/*, /api/care/feed/*, /c/*). Disabled by default.
+    observability:
+      accessLogs: false
+      metrics: true
+      tracing: true
+    # Traefik Middleware adding strict HTTP security response headers.
+    securityHeaders:
+      enabled: true
+      stsSeconds: 31536000
+      stsIncludeSubdomains: true
+      stsPreload: false
+      contentTypeNosniff: true
+      frameDeny: true
+      referrerPolicy: no-referrer
+
+# Kubernetes NetworkPolicies restricting ingress/egress for HealthLog and CNPG pods.
+networkPolicy:
+  enabled: true
+  traefikNamespaceSelector:
+    kubernetes.io/metadata.name: traefik
+  traefikPodSelector:
+    app.kubernetes.io/name: traefik
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  # Namespace where the CloudNativePG operator runs (needs TCP 8000 to CNPG pods for status/reconciliation).
+  cnpgOperatorNamespaceSelector:
+    kubernetes.io/metadata.name: cnpg-operator
+  # Allow outbound HTTPS (TCP 443) for OAuth device syncs, AI providers, SMTP/push, etc.
+  allowInternetEgress: true
+  # Additional custom egress rules (e.g., LAN Ollama, ntfy, Gotify, external Postgres).
+  extraEgress: []
+
+# Runtime Helm test hook (`helm test <release>`).
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: "8.12.1"
+    pullPolicy: IfNotPresent
+
+# Additional non-sensitive volumes and mounts (e.g., custom CA certs).
+volumes: []
+volumeMounts: []
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -1,0 +1,123 @@
+suite: networkpolicy tests
+templates:
+  - networkpolicy.yaml
+release:
+  name: healthlog
+  namespace: healthlog
+tests:
+  - it: renders app and CNPG database NetworkPolicies in default all mode
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: healthlog
+        documentIndex: 0
+      - equal:
+          path: spec.policyTypes
+          value:
+            - Ingress
+            - Egress
+        documentIndex: 0
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: traefik
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: traefik
+        documentIndex: 0
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: healthlog-test
+                app.kubernetes.io/instance: healthlog
+                app.kubernetes.io/component: helm-test
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: healthlog-cluster
+        documentIndex: 1
+      - equal:
+          path: spec.podSelector.matchLabels["cnpg.io/cluster"]
+          value: healthlog-cluster
+        documentIndex: 1
+      - equal:
+          path: spec.ingress[0].ports[0].port
+          value: 5432
+        documentIndex: 1
+      - equal:
+          path: spec.ingress[1].from[0].namespaceSelector.matchLabels["kubernetes.io/metadata.name"]
+          value: cnpg-operator
+        documentIndex: 1
+      - equal:
+          path: spec.ingress[1].ports[0].port
+          value: 8000
+        documentIndex: 1
+
+  - it: renders web, worker (deny-all ingress), and CNPG NetworkPolicies in split mode
+    set:
+      mode: split
+    asserts:
+      - hasDocuments:
+          count: 3
+      - equal:
+          path: metadata.name
+          value: healthlog-web
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: healthlog-worker
+        documentIndex: 1
+      - isEmpty:
+          path: spec.ingress
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: healthlog-cluster
+        documentIndex: 2
+
+  - it: removes internet egress rule when allowInternetEgress is false and supports extraEgress
+    set:
+      networkPolicy:
+        allowInternetEgress: false
+        extraEgress:
+          - to:
+              - ipBlock:
+                  cidr: 192.168.1.50/32
+            ports:
+              - protocol: TCP
+                port: 11434
+    asserts:
+      - notContains:
+          path: spec.egress
+          content:
+            ports:
+              - protocol: TCP
+                port: 443
+        documentIndex: 0
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - ipBlock:
+                  cidr: 192.168.1.50/32
+            ports:
+              - protocol: TCP
+                port: 11434
+        documentIndex: 0
+
+  - it: skips rendering all NetworkPolicies when disabled
+    set:
+      networkPolicy:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

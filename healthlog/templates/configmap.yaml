@@ -1,0 +1,47 @@
+{{- if not .Values.configMap.existingName }}
+{{- $appUrl := include "healthlog.appUrl" . -}}
+{{- $defaults := dict
+  "NODE_ENV" "production"
+  "APP_URL" $appUrl
+  "NEXT_PUBLIC_APP_URL" $appUrl
+  "TRUST_PROXY_HOPS" (printf "%d" (int .Values.config.trustProxyHops))
+  "DB_POOL_TIMEOUT" (printf "%d" (int .Values.config.dbPoolTimeout))
+  "DB_BACKUP_ENABLED" (ternary "true" "false" .Values.config.dbBackupEnabled)
+  "DB_BACKUP_BEFORE_MIGRATE" (ternary "true" "false" .Values.config.dbBackupBeforeMigrate)
+  "DB_BACKUP_DIR" .Values.config.dbBackupDir
+  "DB_BACKUP_SCHEDULE" .Values.config.dbBackupSchedule
+  "DB_BACKUP_KEEP" (printf "%d" (int .Values.config.dbBackupKeep))
+-}}
+{{- if eq .Values.mode "all" }}
+{{- $_ := set $defaults "HEALTHLOG_PROCESS_TYPE" "all" -}}
+{{- $_ := set $defaults "DB_CONNECTION_LIMIT" (printf "%d" (int .Values.config.dbConnectionLimit)) -}}
+{{- end }}
+{{- if .Values.config.logLevel }}
+{{- $_ := set $defaults "LOG_LEVEL" .Values.config.logLevel -}}
+{{- end }}
+{{- if .Values.config.passwordBreachCheckDisabled }}
+{{- $_ := set $defaults "PASSWORD_BREACH_CHECK_DISABLED" "1" -}}
+{{- end }}
+{{- if .Values.config.updateCheckDisabled }}
+{{- $_ := set $defaults "UPDATE_CHECK_DISABLED" "1" -}}
+{{- end }}
+{{- if .Values.config.ipGeoLookupDisabled }}
+{{- $_ := set $defaults "IP_GEO_LOOKUP_DISABLED" "1" -}}
+{{- end }}
+{{- $merged := merge (deepCopy .Values.configMap.data) $defaults -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "healthlog.configMapName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "healthlog.labels" . | nindent 4 }}
+  {{- with .Values.configMap.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+data:
+  {{- range $key := keys $merged | sortAlpha }}
+  {{ $key }}: {{ index $merged $key | toString | quote }}
+  {{- end }}
+{{- end }}

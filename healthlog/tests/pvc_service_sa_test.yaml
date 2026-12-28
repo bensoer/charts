@@ -1,0 +1,89 @@
+suite: pvc, service, and serviceaccount tests
+templates:
+  - pvc.yaml
+  - service.yaml
+  - serviceaccount.yaml
+release:
+  name: healthlog
+  namespace: healthlog
+tests:
+  - it: renders PVC, Service, and ServiceAccount with defaults
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: pvc.yaml
+      - equal:
+          path: metadata.name
+          value: healthlog-backups
+        template: pvc.yaml
+      - equal:
+          path: spec.accessModes
+          value:
+            - ReadWriteOnce
+        template: pvc.yaml
+      - equal:
+          path: spec.resources.requests.storage
+          value: 5Gi
+        template: pvc.yaml
+      - equal:
+          path: spec.storageClassName
+          value: synology-nas-csi-iscsi-retain
+        template: pvc.yaml
+
+      - hasDocuments:
+          count: 1
+        template: service.yaml
+      - equal:
+          path: spec.type
+          value: ClusterIP
+        template: service.yaml
+      - equal:
+          path: spec.ports[0].port
+          value: 3000
+        template: service.yaml
+
+      - hasDocuments:
+          count: 1
+        template: serviceaccount.yaml
+      - equal:
+          path: metadata.name
+          value: healthlog
+        template: serviceaccount.yaml
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+        template: serviceaccount.yaml
+
+  - it: sets empty storageClassName when persistence.storageClass is "-"
+    set:
+      persistence:
+        storageClass: "-"
+        annotations:
+          backup/keep: "true"
+    asserts:
+      - equal:
+          path: spec.storageClassName
+          value: ""
+        template: pvc.yaml
+      - equal:
+          path: metadata.annotations["backup/keep"]
+          value: "true"
+        template: pvc.yaml
+
+  - it: skips PVC when existingClaim is set or persistence is disabled
+    set:
+      persistence:
+        existingClaim: precreated-pvc
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: pvc.yaml
+
+  - it: skips ServiceAccount when serviceAccount.create is false
+    set:
+      serviceAccount:
+        create: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: serviceaccount.yaml

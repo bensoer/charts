@@ -1,0 +1,155 @@
+suite: configmap tests
+templates:
+  - configmap.yaml
+release:
+  name: healthlog
+  namespace: healthlog
+tests:
+  - it: renders managed ConfigMap with default values in all mode
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.name
+          value: healthlog-config
+      - equal:
+          path: metadata.namespace
+          value: healthlog
+      - equal:
+          path: data.NODE_ENV
+          value: "production"
+      - equal:
+          path: data.APP_URL
+          value: "https://healthlog.intra.soernet.ca"
+      - equal:
+          path: data.NEXT_PUBLIC_APP_URL
+          value: "https://healthlog.intra.soernet.ca"
+      - equal:
+          path: data.HEALTHLOG_PROCESS_TYPE
+          value: "all"
+      - equal:
+          path: data.DB_CONNECTION_LIMIT
+          value: "20"
+      - equal:
+          path: data.DB_POOL_TIMEOUT
+          value: "20"
+      - equal:
+          path: data.TRUST_PROXY_HOPS
+          value: "1"
+      - equal:
+          path: data.DB_BACKUP_ENABLED
+          value: "true"
+      - equal:
+          path: data.DB_BACKUP_BEFORE_MIGRATE
+          value: "true"
+      - equal:
+          path: data.DB_BACKUP_DIR
+          value: "/var/lib/healthlog/backups"
+      - equal:
+          path: data.DB_BACKUP_SCHEDULE
+          value: "30 1 * * *"
+      - equal:
+          path: data.DB_BACKUP_KEEP
+          value: "7"
+      - equal:
+          path: data.LOG_LEVEL
+          value: "info"
+
+  - it: omits HEALTHLOG_PROCESS_TYPE and DB_CONNECTION_LIMIT in split mode
+    set:
+      mode: split
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isNull:
+          path: data.HEALTHLOG_PROCESS_TYPE
+      - isNull:
+          path: data.DB_CONNECTION_LIMIT
+      - equal:
+          path: data.NODE_ENV
+          value: "production"
+
+  - it: derives http APP_URL when traefik TLS is disabled
+    set:
+      traefik:
+        ingressRoute:
+          domain: healthlog.local
+          tls:
+            enabled: false
+    asserts:
+      - equal:
+          path: data.APP_URL
+          value: "http://healthlog.local"
+      - equal:
+          path: data.NEXT_PUBLIC_APP_URL
+          value: "http://healthlog.local"
+
+  - it: prefers explicit config.appUrl over traefik domain
+    set:
+      config:
+        appUrl: "https://custom.example.com"
+    asserts:
+      - equal:
+          path: data.APP_URL
+          value: "https://custom.example.com"
+      - equal:
+          path: data.NEXT_PUBLIC_APP_URL
+          value: "https://custom.example.com"
+
+  - it: merges custom configMap.data and allows overriding non-sensitive defaults
+    set:
+      configMap:
+        annotations:
+          example.com/owner: homelab
+        data:
+          UPDATE_CHECK_DISABLED: "1"
+          PASSWORD_BREACH_CHECK_DISABLED: "1"
+          LOG_LEVEL: "debug"
+    asserts:
+      - equal:
+          path: metadata.annotations["example.com/owner"]
+          value: homelab
+      - equal:
+          path: data.UPDATE_CHECK_DISABLED
+          value: "1"
+      - equal:
+          path: data.PASSWORD_BREACH_CHECK_DISABLED
+          value: "1"
+      - equal:
+          path: data.LOG_LEVEL
+          value: "debug"
+
+  - it: omits LOG_LEVEL when config.logLevel is empty
+    set:
+      config:
+        logLevel: ""
+    asserts:
+      - isNull:
+          path: data.LOG_LEVEL
+
+  - it: skips rendering when configMap.existingName is set
+    set:
+      configMap:
+        existingName: pre-existing-healthlog-config
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: sets privacy egress disable flags when enabled in config
+    set:
+      config:
+        passwordBreachCheckDisabled: true
+        updateCheckDisabled: true
+        ipGeoLookupDisabled: true
+    asserts:
+      - equal:
+          path: data.PASSWORD_BREACH_CHECK_DISABLED
+          value: "1"
+      - equal:
+          path: data.UPDATE_CHECK_DISABLED
+          value: "1"
+      - equal:
+          path: data.IP_GEO_LOOKUP_DISABLED
+          value: "1"
