@@ -11,6 +11,7 @@
   "DB_BACKUP_DIR" .Values.config.dbBackupDir
   "DB_BACKUP_SCHEDULE" .Values.config.dbBackupSchedule
   "DB_BACKUP_KEEP" (printf "%d" (int .Values.config.dbBackupKeep))
+  "GEOLITE2_DIR" "/opt/geolite2"
 -}}
 {{- if eq .Values.mode "all" }}
 {{- $_ := set $defaults "HEALTHLOG_PROCESS_TYPE" "all" -}}

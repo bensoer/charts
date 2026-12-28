@@ -221,6 +221,7 @@ secrets:
       BACKUP_ENCRYPTION_KEY: /k3s-homelab/healthlog/s3/backup_encryption_key
       SMTP_USER: /k3s-homelab/healthlog/smtp/username
       SMTP_PASS: /k3s-homelab/healthlog/smtp/password
+      MAXMIND_LICENSE_KEY: /k3s-homelab/healthlog/geolite2/maxmind_license_key
 
 # CloudNativePG (CNPG) PostgreSQL cluster.
 # When enabled, DATABASE_URL is automatically injected from the CNPG-managed

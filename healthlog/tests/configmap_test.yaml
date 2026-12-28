@@ -95,6 +95,9 @@ tests:
       - equal:
           path: data.ADMIN_AI_BASE_URL_ALLOWLIST
           value: "openrouter.ai"
+      - equal:
+          path: data.GEOLITE2_DIR
+          value: "/opt/geolite2"
 
   - it: omits HEALTHLOG_PROCESS_TYPE and DB_CONNECTION_LIMIT in split mode
     set:
