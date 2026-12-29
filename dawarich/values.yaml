@@ -77,7 +77,7 @@ dawarich:
     oidcRedirectUri: "https://dawarich.intra.soernet.ca/users/auth/openid_connect/callback"
     oidcProviderName: "Cognito"
     oidcAutoRegister: "true"
-    oidcPkceEnabled: "false"
+    oidcPkceEnabled: "true"
     # SendGrid SMTP configuration (non-sensitive; username/password come from ESO)
     smtpServer: "smtp.sendgrid.net"
     smtpPort: "587"
