@@ -138,33 +138,27 @@ dawarich:
         memory: 1536Mi
     nodeSelector: {}
     tolerations: []
-    # Co-locate sidekiq with the web pod so ReadWriteOnce PVCs can attach on the same node
-    affinity:
-      podAffinity:
-        requiredDuringSchedulingIgnoredDuringExecution:
-          - labelSelector:
-              matchLabels:
-                app.kubernetes.io/name: dawarich
-            topologyKey: kubernetes.io/hostname
+    # Co-locate sidekiq with the web pod when possible (not required with RWX NFS)
+    affinity: {}
 
   persistence:
     public:
       enabled: true
       existingClaim: ""
-      accessMode: "ReadWriteOnce"
-      storageClass: "synology-nas-csi-iscsi-retain"
+      accessMode: "ReadWriteMany"
+      storageClass: "synology-nas-csi-nfs-retain"
       size: 2Gi
     watched:
       enabled: true
       existingClaim: ""
-      accessMode: "ReadWriteOnce"
-      storageClass: "synology-nas-csi-iscsi-retain"
+      accessMode: "ReadWriteMany"
+      storageClass: "synology-nas-csi-nfs-retain"
       size: 5Gi
     storage:
       enabled: true
       existingClaim: ""
-      accessMode: "ReadWriteOnce"
-      storageClass: "synology-nas-csi-iscsi-retain"
+      accessMode: "ReadWriteMany"
+      storageClass: "synology-nas-csi-nfs-retain"
       size: 5Gi
 
   # External CNPG PostgreSQL (PostGIS) — do not store passwords here
