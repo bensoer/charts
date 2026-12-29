@@ -57,7 +57,7 @@ configMap:
     BASE_URL: "https://r2.koalasec.org/public"
     REVERSE_ONLY: "FALSE"
     ENABLE_METRICS: "FALSE"
-    JAVA_PARAMS: "-Xmx4g -XX:ActiveProcessorCount=2"
+    JAVA_PARAMS: "-Xmx3g -XX:ActiveProcessorCount=2"
 
 # Optional sensitive configuration (e.g. APPRISE_URLS) via ESO or pre-existing Secret.
 # Photon has no required secrets by default.
