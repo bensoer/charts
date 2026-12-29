@@ -1,0 +1,168 @@
+# Default values for photon (rtuszik/photon-docker)
+#
+# All non-sensitive configuration is stored in a ConfigMap.
+# Any sensitive values (such as APPRISE_URLS with tokens) must be supplied
+# via External Secrets Operator (secrets.eso) or an existing Secret
+# (secrets.existingSecret), never inline in values.yaml.
+
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 1
+
+image:
+  repository: docker.io/rtuszik/photon-docker
+  tag: "2.5.0"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+# Non-root security context matching rtuszik/photon-docker's built-in photon user (9011:9011)
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 9011
+  runAsGroup: 9011
+  fsGroup: 9011
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 2322
+
+# Non-sensitive Photon configuration rendered into the photon-config ConfigMap.
+# All values MUST be strings. Never place tokens or secrets here.
+configMap:
+  existingName: ""
+  data:
+    IMPORT_MODE: "db"
+    REGION: "canada"
+    UPDATE_STRATEGY: "SEQUENTIAL"
+    UPDATE_INTERVAL: "720h"
+    LOG_LEVEL: "INFO"
+    PHOTON_LISTEN_IP: "0.0.0.0"
+    INITIAL_DOWNLOAD: "TRUE"
+    BASE_URL: "https://r2.koalasec.org/public"
+    REVERSE_ONLY: "FALSE"
+    ENABLE_METRICS: "FALSE"
+    JAVA_PARAMS: "-Xmx4g"
+
+# Optional sensitive configuration (e.g. APPRISE_URLS) via ESO or pre-existing Secret.
+# Photon has no required secrets by default.
+secrets:
+  existingSecret: ""
+  eso:
+    enabled: false
+    refreshPolicy: OnChange
+    deletionPolicy: Retain
+    secretStore:
+      name: aws-use1-parameter-store-cluster-secret-store
+      kind: ClusterSecretStore
+    data: {}
+    # Example:
+    #   APPRISE_URLS: /k3s-homelab/photon/apprise_urls
+
+# Persistent storage for /photon/data (Photon OpenSearch/Lucene index)
+persistence:
+  enabled: true
+  existingClaim: ""
+  accessMode: ReadWriteOnce
+  storageClass: synology-nas-csi-iscsi-retain
+  size: 20Gi
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 2Gi
+  limits:
+    memory: 6Gi
+
+# Probes: startupProbe allows generous time for initial index download/extraction
+startupProbe:
+  enabled: true
+  initialDelaySeconds: 10
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 180
+
+livenessProbe:
+  enabled: true
+  periodSeconds: 30
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  enabled: true
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Traefik IngressRoute & Cert-Manager Certificate
+traefik:
+  ingressRoute:
+    enabled: true
+    domain: photon.intra.soernet.ca
+    entryPoints:
+      - websecure
+    issuer: letsencrypt-prod-cluster-issuer
+    issuerKind: ClusterIssuer
+    tls:
+      enabled: true
+      createCertificate: true
+      secretName: ""
+    securityHeaders:
+      enabled: true
+      stsSeconds: 31536000
+      stsIncludeSubdomains: true
+      stsPreload: false
+      contentTypeNosniff: true
+      frameDeny: true
+      referrerPolicy: "strict-origin-when-cross-origin"
+    observability:
+      accessLogs: true
+      metrics: true
+      tracing: true
+
+# NetworkPolicies restricting ingress/egress
+networkPolicy:
+  enabled: true
+  allowIndexDownloadEgress: true
+  traefikNamespaceSelector:
+    kubernetes.io/metadata.name: traefik
+  traefikPodSelector:
+    app.kubernetes.io/name: traefik
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  # Additional namespaces allowed to query Photon directly in-cluster (e.g. dawarich)
+  allowedClientNamespaces:
+    - dawarich
+  extraEgress: []
+
+# Helm test pod configuration
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: "8.12.1"
+    pullPolicy: IfNotPresent
+
+# Chart-time validation controls
+validation:
+  validateSsmPaths: true
+  allowLatestTag: false

@@ -1,0 +1,16 @@
+apiVersion: v2
+name: photon
+description: A Helm chart for self-hosted Komoot Photon geocoding API (rtuszik/photon-docker) with ConfigMap/ESO secret separation, Traefik IngressRoute, CertManager TLS, NetworkPolicies, and validation
+type: application
+version: 0.1.0
+appVersion: "2.5.0"
+home: https://github.com/komoot/photon
+sources:
+  - https://github.com/komoot/photon
+  - https://github.com/rtuszik/photon-docker
+keywords:
+  - photon
+  - geocoding
+  - reverse-geocoding
+  - openstreetmap
+  - traefik
