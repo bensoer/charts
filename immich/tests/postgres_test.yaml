@@ -1,0 +1,73 @@
+suite: CNPG PostgreSQL with VectorChord tests
+templates:
+  - templates/postgres.yaml
+tests:
+  - it: renders CNPG Cluster with vchord extension and Database CRD by default
+    asserts:
+      - hasDocuments:
+          count: 2
+      - documentIndex: 0
+        isKind:
+          of: Cluster
+      - documentIndex: 0
+        equal:
+          path: metadata.name
+          value: immich-cluster
+      - documentIndex: 0
+        equal:
+          path: spec.enableSuperuserAccess
+          value: false
+      - documentIndex: 0
+        equal:
+          path: spec.storage.storageClass
+          value: synology-nas-csi-iscsi-retain
+      - documentIndex: 0
+        contains:
+          path: spec.postgresql.shared_preload_libraries
+          content: vchord.so
+      - documentIndex: 0
+        equal:
+          path: spec.postgresql.extensions[0].name
+          value: vchord
+      - documentIndex: 1
+        isKind:
+          of: Database
+      - documentIndex: 1
+        equal:
+          path: spec.name
+          value: immich
+      - documentIndex: 1
+        equal:
+          path: spec.owner
+          value: immich
+      - documentIndex: 1
+        contains:
+          path: spec.extensions
+          content:
+            name: vchord
+            ensure: present
+      - documentIndex: 1
+        contains:
+          path: spec.extensions
+          content:
+            name: vector
+            ensure: present
+      - documentIndex: 1
+        contains:
+          path: spec.extensions
+          content:
+            name: earthdistance
+            ensure: present
+      - documentIndex: 1
+        contains:
+          path: spec.extensions
+          content:
+            name: cube
+            ensure: present
+
+  - it: omits CNPG resources when cnpgDatabase.enabled is false
+    set:
+      cnpgDatabase.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

@@ -1,0 +1,38 @@
+suite: Helm e2e test pod tests
+templates:
+  - templates/tests/test-e2e.yaml
+tests:
+  - it: renders hardened helm test pod by default
+    release:
+      name: immich
+      namespace: immich
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Pod
+      - equal:
+          path: metadata.name
+          value: immich-e2e-test
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: test
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+      - equal:
+          path: spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+
+  - it: omits helm test pod when tests.enabled is false
+    set:
+      tests.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

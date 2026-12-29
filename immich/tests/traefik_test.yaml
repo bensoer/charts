@@ -1,0 +1,66 @@
+suite: Traefik IngressRoute, Middleware, and Cert-Manager Certificate tests
+templates:
+  - templates/ingressroute.yaml
+  - templates/middleware.yaml
+  - templates/certificate.yaml
+tests:
+  - it: renders IngressRoute, security headers Middleware, and Certificate by default
+    release:
+      name: immich
+      namespace: immich
+    asserts:
+      - template: templates/ingressroute.yaml
+        isKind:
+          of: IngressRoute
+      - template: templates/ingressroute.yaml
+        equal:
+          path: spec.routes[0].match
+          value: Host(`immich.intra.soernet.ca`) && PathPrefix(`/`)
+      - template: templates/ingressroute.yaml
+        equal:
+          path: spec.routes[0].services[0].name
+          value: immich-server
+      - template: templates/ingressroute.yaml
+        equal:
+          path: spec.routes[0].services[0].port
+          value: 2283
+      - template: templates/ingressroute.yaml
+        equal:
+          path: spec.tls.secretName
+          value: immich-cert
+      - template: templates/middleware.yaml
+        isKind:
+          of: Middleware
+      - template: templates/middleware.yaml
+        equal:
+          path: spec.headers.stsSeconds
+          value: 31536000
+      - template: templates/middleware.yaml
+        equal:
+          path: spec.headers.frameDeny
+          value: true
+      - template: templates/certificate.yaml
+        isKind:
+          of: Certificate
+      - template: templates/certificate.yaml
+        equal:
+          path: spec.commonName
+          value: immich.intra.soernet.ca
+      - template: templates/certificate.yaml
+        equal:
+          path: spec.issuerRef.name
+          value: letsencrypt-prod-cluster-issuer
+
+  - it: omits Traefik and Certificate resources when ingressRoute is disabled
+    set:
+      traefik.ingressRoute.enabled: false
+    asserts:
+      - template: templates/ingressroute.yaml
+        hasDocuments:
+          count: 0
+      - template: templates/middleware.yaml
+        hasDocuments:
+          count: 0
+      - template: templates/certificate.yaml
+        hasDocuments:
+          count: 0

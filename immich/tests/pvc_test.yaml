@@ -1,0 +1,29 @@
+suite: Library SMB PVC tests
+templates:
+  - templates/pvc.yaml
+tests:
+  - it: renders SMB PVC for Immich photo library by default
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: PersistentVolumeClaim
+      - equal:
+          path: metadata.name
+          value: immich-library
+      - equal:
+          path: spec.storageClassName
+          value: synology-nas-csi-smb-retain
+      - contains:
+          path: spec.accessModes
+          content: ReadWriteMany
+      - equal:
+          path: spec.resources.requests.storage
+          value: 100Gi
+
+  - it: omits PVC when libraryPersistence.enabled is false
+    set:
+      libraryPersistence.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

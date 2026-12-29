@@ -1,0 +1,93 @@
+suite: Validation and hardening guardrail tests
+templates:
+  - templates/validate.yaml
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects inline OAuth clientSecret in configuration
+    set:
+      immich.immich.configuration.oauth.clientSecret: "leaked-secret"
+    asserts:
+      - failedTemplate:
+          errorPattern: "oauth.clientSecret must not be set inline"
+
+  - it: rejects inline OAuth clientId in configuration
+    set:
+      immich.immich.configuration.oauth.clientId: "leaked-client-id"
+    asserts:
+      - failedTemplate:
+          errorPattern: "oauth.clientId must not be set inline"
+
+  - it: rejects inline SMTP password in configuration
+    set:
+      immich.immich.configuration.notifications.smtp.transport.password: "leaked-smtp-pass"
+    asserts:
+      - failedTemplate:
+          errorPattern: "smtp.transport.password must not be set inline"
+
+  - it: rejects plaintext DB_URL in server env
+    set:
+      immich.server.controllers.main.containers.main.env.DB_URL: "postgresql://user:pass@host:5432/db"
+    asserts:
+      - failedTemplate:
+          errorPattern: "DB_URL.*must not be set as a plaintext string"
+
+  - it: rejects mutually exclusive credentialsSecret.existingSecret and eso.enabled
+    set:
+      credentialsSecret.existingSecret: manual-secret
+      credentialsSecret.eso.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "mutually exclusive"
+
+  - it: rejects non-slash SSM paths when validateSsmPaths is true
+    set:
+      credentialsSecret.eso.data.IMMICH_CONFIG_OAUTH_CLIENT_SECRET: relative/path
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects CNPG superuser access
+    set:
+      cnpgDatabase.enableSuperuserAccess: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "enableSuperuserAccess must be false"
+
+  - it: rejects mismatched library PVC existingClaim
+    set:
+      immich.immich.persistence.library.existingClaim: wrong-pvc
+    asserts:
+      - failedTemplate:
+          errorPattern: "must match libraryPersistence PVC name"
+
+  - it: rejects configurationKind Secret when enforceHardening is true
+    set:
+      immich.immich.configurationKind: Secret
+    asserts:
+      - failedTemplate:
+          errorPattern: "configurationKind must be 'ConfigMap'"
+
+  - it: rejects SMTP ignoreCert=true when enforceHardening is true
+    set:
+      immich.immich.configuration.notifications.smtp.transport.ignoreCert: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "ignoreCert must be false"
+
+  - it: rejects mutable latest image tag by default
+    set:
+      immich.controllers.main.containers.main.image.tag: latest
+    asserts:
+      - failedTemplate:
+          errorPattern: "Mutable image tag 'latest' is disallowed"
+
+  - it: rejects upstream ingress enabled alongside Traefik IngressRoute
+    set:
+      immich.server.ingress.main.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "immich.server.ingress.main.enabled must be false"
