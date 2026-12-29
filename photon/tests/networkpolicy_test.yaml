@@ -5,7 +5,7 @@ release:
   name: photon
   namespace: photon
 tests:
-  - it: renders NetworkPolicy allowing dawarich namespace, helm-test, DNS, and index downloads by default
+  - it: renders NetworkPolicy allowing dawarich namespace, helm-test, DNS, and index downloads
     asserts:
       - hasDocuments:
           count: 1
@@ -14,15 +14,6 @@ tests:
       - equal:
           path: metadata.name
           value: photon
-      - notContains:
-          path: spec.ingress[0].from
-          content:
-            namespaceSelector:
-              matchLabels:
-                kubernetes.io/metadata.name: traefik
-            podSelector:
-              matchLabels:
-                app.kubernetes.io/name: traefik
       - contains:
           path: spec.ingress[0].from
           content:
@@ -38,21 +29,30 @@ tests:
                 app.kubernetes.io/instance: photon
                 app.kubernetes.io/component: helm-test
 
-  - it: allows Traefik ingress when traefik.ingressRoute.enabled is true
+  - it: supports custom allowedClientNamespaces and extraIngress rules
     set:
-      traefik:
-        ingressRoute:
-          enabled: true
+      networkPolicy:
+        allowedClientNamespaces:
+          - dawarich
+          - another-app
+        extraIngress:
+          - from:
+              - podSelector:
+                  matchLabels:
+                    app: custom-client
+            ports:
+              - protocol: TCP
+                port: 2322
     asserts:
       - contains:
           path: spec.ingress[0].from
           content:
             namespaceSelector:
               matchLabels:
-                kubernetes.io/metadata.name: traefik
-            podSelector:
-              matchLabels:
-                app.kubernetes.io/name: traefik
+                kubernetes.io/metadata.name: another-app
+      - equal:
+          path: spec.ingress[1].from[0].podSelector.matchLabels.app
+          value: custom-client
 
   - it: disables NetworkPolicy when networkPolicy.enabled is false
     set:

@@ -113,45 +113,17 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
-# Traefik IngressRoute & Cert-Manager Certificate (disabled by default: Photon is an internal API with no UI)
-traefik:
-  ingressRoute:
-    enabled: false
-    domain: photon.intra.soernet.ca
-    entryPoints:
-      - websecure
-    issuer: letsencrypt-prod-cluster-issuer
-    issuerKind: ClusterIssuer
-    tls:
-      enabled: true
-      createCertificate: true
-      secretName: ""
-    securityHeaders:
-      enabled: true
-      stsSeconds: 31536000
-      stsIncludeSubdomains: true
-      stsPreload: false
-      contentTypeNosniff: true
-      frameDeny: true
-      referrerPolicy: "strict-origin-when-cross-origin"
-    observability:
-      accessLogs: true
-      metrics: true
-      tracing: true
-
 # NetworkPolicies restricting ingress/egress
 networkPolicy:
   enabled: true
   allowIndexDownloadEgress: true
-  traefikNamespaceSelector:
-    kubernetes.io/metadata.name: traefik
-  traefikPodSelector:
-    app.kubernetes.io/name: traefik
   dnsNamespaceSelector:
     kubernetes.io/metadata.name: kube-system
-  # Additional namespaces allowed to query Photon directly in-cluster (e.g. dawarich)
+  # Namespaces allowed to query Photon directly in-cluster (e.g. dawarich)
   allowedClientNamespaces:
     - dawarich
+  # Additional custom NetworkPolicy ingress rules (e.g. podSelector/ipBlock)
+  extraIngress: []
   extraEgress: []
 
 # Helm test pod configuration

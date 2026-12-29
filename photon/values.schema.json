@@ -9,7 +9,6 @@
     "configMap",
     "secrets",
     "persistence",
-    "traefik",
     "networkPolicy",
     "tests",
     "validation"
@@ -66,22 +65,6 @@
         "accessMode": { "type": "string", "enum": ["ReadWriteOnce", "ReadWriteMany", "ReadOnlyMany"] },
         "storageClass": { "type": "string" },
         "size": { "type": "string", "pattern": "^[0-9]+(Gi|Mi|Ti)$" }
-      }
-    },
-    "traefik": {
-      "type": "object",
-      "required": ["ingressRoute"],
-      "properties": {
-        "ingressRoute": {
-          "type": "object",
-          "required": ["enabled"],
-          "properties": {
-            "enabled": { "type": "boolean" },
-            "domain": { "type": "string" },
-            "issuer": { "type": "string" },
-            "issuerKind": { "type": "string", "enum": ["ClusterIssuer", "Issuer"] }
-          }
-        }
       }
     },
     "networkPolicy": {

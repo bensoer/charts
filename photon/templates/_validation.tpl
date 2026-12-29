@@ -66,19 +66,7 @@ Included once from deployment.yaml so all checks run on helm template / lint / i
 {{- fail "replicaCount > 1 is not supported with a ReadWriteOnce /photon/data PVC" -}}
 {{- end -}}
 
-{{/* 5. Validate Traefik IngressRoute & Certificate */}}
-{{- if .Values.traefik.ingressRoute.enabled -}}
-  {{- if not .Values.traefik.ingressRoute.domain -}}
-    {{- fail "traefik.ingressRoute.domain is required when traefik.ingressRoute.enabled is true" -}}
-  {{- end -}}
-  {{- if and .Values.traefik.ingressRoute.tls.enabled .Values.traefik.ingressRoute.tls.createCertificate -}}
-    {{- if not .Values.traefik.ingressRoute.issuer -}}
-      {{- fail "traefik.ingressRoute.issuer is required when traefik.ingressRoute.tls.createCertificate is true" -}}
-    {{- end -}}
-  {{- end -}}
-{{- end -}}
-
-{{/* 6. Validate image tag pinning */}}
+{{/* 5. Validate image tag pinning */}}
 {{- $tag := .Values.image.tag | default .Chart.AppVersion -}}
 {{- if and (eq $tag "latest") (not .Values.validation.allowLatestTag) -}}
 {{- fail "Mutable image tag 'latest' is disallowed by default; pin an explicit release tag or set validation.allowLatestTag=true" -}}

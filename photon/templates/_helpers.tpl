@@ -93,24 +93,6 @@ PVC name
 {{- end -}}
 
 {{/*
-TLS Secret / Certificate name
-*/}}
-{{- define "photon.tlsSecretName" -}}
-{{- if .Values.traefik.ingressRoute.tls.secretName -}}
-{{- .Values.traefik.ingressRoute.tls.secretName -}}
-{{- else -}}
-{{- printf "%s-cert" (include "photon.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-{{- end -}}
-
-{{/*
-Traefik security headers Middleware name
-*/}}
-{{- define "photon.middlewareName" -}}
-{{- printf "%s-security-headers" (include "photon.fullname" .) | trunc 63 | trimSuffix "-" -}}
-{{- end -}}
-
-{{/*
 Probe path: /reverse when REVERSE_ONLY=TRUE, otherwise /api?q=test
 */}}
 {{- define "photon.probePath" -}}
