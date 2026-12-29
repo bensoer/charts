@@ -1,6 +1,17 @@
 {{- if .Values.networkPolicy.enabled }}
 {{- $subchartFullname := include "dawarich-wrapper.subchartFullname" . -}}
 {{- $cnpgCluster := include "dawarich-wrapper.cnpgClusterName" . -}}
+{{- $photonPort := "" -}}
+{{- if .Values.dawarich.env.photonApiHost -}}
+  {{- $matched := regexFind ":[0-9]+$" .Values.dawarich.env.photonApiHost -}}
+  {{- if $matched -}}
+    {{- $photonPort = trimPrefix ":" $matched -}}
+  {{- else if eq (default "false" .Values.dawarich.env.photonApiUseHttps) "true" -}}
+    {{- $photonPort = "443" -}}
+  {{- else -}}
+    {{- $photonPort = "80" -}}
+  {{- end -}}
+{{- end -}}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -77,6 +88,11 @@ spec:
         - protocol: TCP
           port: {{ int .Values.dawarich.env.smtpPort }}
     {{- end }}
+    {{- if $photonPort }}
+    - ports:
+        - protocol: TCP
+          port: {{ int $photonPort }}
+    {{- end }}
     {{- with .Values.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
@@ -146,6 +162,11 @@ spec:
     - ports:
         - protocol: TCP
           port: {{ int .Values.dawarich.env.smtpPort }}
+    {{- end }}
+    {{- if $photonPort }}
+    - ports:
+        - protocol: TCP
+          port: {{ int $photonPort }}
     {{- end }}
     {{- with .Values.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}
