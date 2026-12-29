@@ -82,6 +82,12 @@ spec:
           {{- if .Values.immich.immich.configuration.oauth.enabled }}
           grep -q '"oauth":true' /tmp/features.json
           {{- end }}
+          {{- if .Values.immich.immich.configuration.oauth.autoLaunch }}
+          grep -q '"oauthAutoLaunch":true' /tmp/features.json
+          {{- end }}
+          {{- if not .Values.immich.immich.configuration.passwordLogin.enabled }}
+          grep -q '"passwordLogin":false' /tmp/features.json
+          {{- end }}
           {{- if .Values.immich.immich.configuration.notifications.smtp.enabled }}
           grep -q '"email":true' /tmp/features.json
           {{- end }}
