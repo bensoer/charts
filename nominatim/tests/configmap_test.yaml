@@ -16,10 +16,13 @@ tests:
           value: nominatim-config
       - equal:
           path: data.PBF_URL
-          value: "https://download.geofabrik.de/north-america/canada-latest.osm.pbf"
+          value: "https://download.openstreetmap.fr/extracts/north-america/canada-latest.osm.pbf"
       - equal:
           path: data.IMPORT_STYLE
           value: "full"
+      - equal:
+          path: data.OSM2PGSQL_CACHE
+          value: "512"
       - equal:
           path: data.NOMINATIM_TOKENIZER
           value: "icu"
