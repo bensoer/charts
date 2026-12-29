@@ -81,8 +81,8 @@ dawarich:
     # SendGrid SMTP configuration (non-sensitive; username/password come from ESO)
     smtpServer: "smtp.sendgrid.net"
     smtpPort: "587"
-    smtpDomain: "soernet.ca"
-    smtpFrom: "noreply@soernet.ca"
+    smtpDomain: \"projectterris.com\"
+    smtpFrom: "support@projectterris.com"
     smtpAuthentication: "plain"
     smtpStarttls: "true"
     photonApiHost: ""
