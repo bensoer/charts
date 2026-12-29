@@ -1,0 +1,87 @@
+suite: deployment, pvc, service, and serviceaccount tests
+templates:
+  - deployment.yaml
+  - pvc.yaml
+  - service.yaml
+  - serviceaccount.yaml
+release:
+  name: photon
+  namespace: photon
+tests:
+  - it: renders hardened Deployment, PVC, Service, and ServiceAccount
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: deployment.yaml
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 9011
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+        template: deployment.yaml
+      - contains:
+          path: spec.template.spec.containers[0].securityContext.capabilities.drop
+          content: ALL
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /api?q=test
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests
+          value:
+            cpu: "2"
+            memory: 4Gi
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits
+          value:
+            cpu: "2"
+            memory: 4Gi
+        template: deployment.yaml
+      - hasDocuments:
+          count: 1
+        template: pvc.yaml
+      - equal:
+          path: spec.resources.requests.storage
+          value: 20Gi
+        template: pvc.yaml
+      - hasDocuments:
+          count: 1
+        template: service.yaml
+      - equal:
+          path: spec.ports[0].port
+          value: 2322
+        template: service.yaml
+      - hasDocuments:
+          count: 1
+        template: serviceaccount.yaml
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+        template: serviceaccount.yaml
+
+  - it: switches probe path to /reverse when REVERSE_ONLY is TRUE
+    set:
+      configMap:
+        data:
+          REVERSE_ONLY: "TRUE"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /reverse?lat=52.52&lon=13.405
+        template: deployment.yaml

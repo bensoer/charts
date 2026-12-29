@@ -1,0 +1,11 @@
+Photon Geocoding API has been deployed (cluster-internal)!
+
+1. Service Endpoint:
+  http://{{ include "photon.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}
+
+2. NetworkPolicy:
+  Add client namespaces to networkPolicy.allowedClientNamespaces (or custom rules
+  to networkPolicy.extraIngress) so in-cluster services can reach port {{ .Values.service.port }}.
+
+3. Run end-to-end verification:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

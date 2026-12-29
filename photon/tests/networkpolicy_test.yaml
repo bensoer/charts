@@ -1,0 +1,69 @@
+suite: networkpolicy tests
+templates:
+  - networkpolicy.yaml
+release:
+  name: photon
+  namespace: photon
+tests:
+  - it: renders NetworkPolicy allowing dawarich namespace, helm-test, DNS, and index downloads by default
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: NetworkPolicy
+      - equal:
+          path: metadata.name
+          value: photon
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: dawarich
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: photon-test
+                app.kubernetes.io/instance: photon
+                app.kubernetes.io/component: helm-test
+
+  - it: supports custom allowedClientNamespaces and extraIngress rules
+    set:
+      networkPolicy:
+        allowedClientNamespaces:
+          - dawarich
+          - another-app
+        extraIngress:
+          - from:
+              - podSelector:
+                  matchLabels:
+                    app: custom-client
+            ports:
+              - protocol: TCP
+                port: 2322
+    asserts:
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: dawarich
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: another-app
+      - equal:
+          path: spec.ingress[1].from[0].podSelector.matchLabels.app
+          value: custom-client
+
+  - it: disables NetworkPolicy when networkPolicy.enabled is false
+    set:
+      networkPolicy:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
