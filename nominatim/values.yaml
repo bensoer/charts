@@ -49,6 +49,7 @@ configMap:
     IMPORT_STYLE: "full"
     REVERSE_ONLY: "false"
     THREADS: "2"
+    OSM2PGSQL_CACHE: "512"
     GUNICORN_WORKERS: "2"
     WARMUP_ON_STARTUP: "false"
     NOMINATIM_TOKENIZER: "icu"
@@ -106,7 +107,7 @@ startupProbe:
   initialDelaySeconds: 10
   periodSeconds: 15
   timeoutSeconds: 5
-  failureThreshold: 480
+  failureThreshold: 960
 
 livenessProbe:
   enabled: true

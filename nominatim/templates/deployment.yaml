@@ -98,10 +98,15 @@ spec:
                 psql -d postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname='www-data'" | grep -q 1 && psql -d postgres -c 'ALTER ROLE "www-data" WITH LOGIN;' || psql -d postgres -c 'CREATE ROLE "www-data" NOSUPERUSER NOCREATEDB NOCREATEROLE LOGIN;'
                 psql -d postgres -c "DROP DATABASE IF EXISTS \"${PGDATABASE}\";"
 
-                echo "Downloading OSM extract from ${PBF_URL}..."
-                curl -fL -A "${USER_AGENT:-mediagis/nominatim-docker:5.3}" "${PBF_URL}" -o "${PROJECT_DIR}/data.osm.pbf"
+                if [ ! -s "${PROJECT_DIR}/data.osm.pbf" ]; then
+                  echo "Downloading OSM extract from ${PBF_URL}..."
+                  curl -fL -A "${USER_AGENT:-mediagis/nominatim-docker:5.3}" "${PBF_URL}" -o "${PROJECT_DIR}/data.osm.pbf.tmp"
+                  mv "${PROJECT_DIR}/data.osm.pbf.tmp" "${PROJECT_DIR}/data.osm.pbf"
+                else
+                  echo "Reusing cached OSM extract at ${PROJECT_DIR}/data.osm.pbf"
+                fi
 
-                IMPORT_ARGS=(import --osm-file "${PROJECT_DIR}/data.osm.pbf" --threads "${THREADS:-2}")
+                IMPORT_ARGS=(import --osm-file "${PROJECT_DIR}/data.osm.pbf" --threads "${THREADS:-2}" --osm2pgsql-cache "${OSM2PGSQL_CACHE:-512}")
                 if [ "${REVERSE_ONLY:-false}" = "true" ]; then
                   IMPORT_ARGS+=(--reverse-only)
                 fi

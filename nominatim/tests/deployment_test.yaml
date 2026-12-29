@@ -44,6 +44,14 @@ tests:
           path: spec.template.spec.containers[0].readinessProbe.httpGet.path
           value: /status
         template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe.failureThreshold
+          value: 960
+        template: deployment.yaml
+      - matchRegex:
+          path: spec.template.spec.containers[0].command[3]
+          pattern: "--osm2pgsql-cache"
+        template: deployment.yaml
       - hasDocuments:
           count: 1
         template: service.yaml
