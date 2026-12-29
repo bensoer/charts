@@ -1,0 +1,86 @@
+suite: chart validation tests
+templates:
+  - deployment.yaml
+release:
+  name: photon
+  namespace: photon
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: fails when both secrets.existingSecret and secrets.eso.enabled are set
+    set:
+      secrets:
+        existingSecret: custom-secret
+        eso:
+          enabled: true
+          data:
+            APPRISE_URLS: /k3s-homelab/photon/apprise_urls
+    asserts:
+      - failedTemplate:
+          errorPattern: "mutually exclusive"
+
+  - it: fails when secrets.eso.enabled is true but data is empty
+    set:
+      secrets:
+        eso:
+          enabled: true
+          data: {}
+    asserts:
+      - failedTemplate:
+          errorPattern: "must map at least one secret key"
+
+  - it: fails when SSM remoteRef key does not start with /
+    set:
+      secrets:
+        eso:
+          enabled: true
+          data:
+            APPRISE_URLS: k3s-homelab/photon/apprise_urls
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects sensitive keys in configMap.data
+    set:
+      configMap:
+        data:
+          APPRISE_URLS: "pover://secret@token"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: rejects arbitrary *_TOKEN key in configMap.data
+    set:
+      configMap:
+        data:
+          CUSTOM_TOKEN: "secret"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: fails when IMPORT_MODE is invalid
+    set:
+      configMap:
+        data:
+          IMPORT_MODE: "invalid"
+    asserts:
+      - failedTemplate:
+          errorPattern: "IMPORT_MODE"
+
+  - it: fails when replicaCount > 1 with ReadWriteOnce PVC
+    set:
+      replicaCount: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: "replicaCount > 1 is not supported"
+
+  - it: fails when image tag is latest and allowLatestTag is false
+    set:
+      image:
+        tag: "latest"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Mutable image tag 'latest' is disallowed"

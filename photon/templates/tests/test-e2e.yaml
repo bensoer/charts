@@ -1,0 +1,91 @@
+{{- if .Values.tests.enabled }}
+{{- $rev := upper (default "FALSE" (index .Values.configMap.data "REVERSE_ONLY")) -}}
+{{- $metrics := upper (default "FALSE" (index .Values.configMap.data "ENABLE_METRICS")) -}}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "photon.fullname" . }}-e2e-test"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    helm.sh/chart: {{ include "photon.chart" . }}
+    app.kubernetes.io/name: {{ include "photon.name" . }}-test
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    {{- if .Chart.AppVersion }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    {{- end }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: helm-test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  serviceAccountName: {{ include "photon.serviceAccountName" . }}
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 100
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test-photon
+      image: "{{ .Values.tests.image.repository }}:{{ .Values.tests.image.tag }}"
+      imagePullPolicy: {{ .Values.tests.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      command:
+        - /bin/sh
+        - -eu
+        - -c
+        - |
+          BASE_URL="http://{{ include "photon.fullname" . }}:{{ .Values.service.port }}"
+
+          {{- if eq $rev "TRUE" }}
+          echo "1. Checking /reverse returns HTTP 200 and GeoJSON features..."
+          STATUS=$(curl -sS --retry 5 --retry-delay 2 --retry-connrefused \
+            -o /tmp/resp.json -w '%{http_code}' --max-time 10 "${BASE_URL}/reverse?lat=42.5063&lon=1.5218")
+          cat /tmp/resp.json && echo ""
+          test "${STATUS}" = "200"
+          grep -q '"features"' /tmp/resp.json
+          {{- else }}
+          echo "1. Checking /api?q=Andorra returns HTTP 200 and GeoJSON features..."
+          STATUS=$(curl -sS --retry 5 --retry-delay 2 --retry-connrefused \
+            -o /tmp/resp.json -w '%{http_code}' --max-time 10 "${BASE_URL}/api?q=Andorra")
+          cat /tmp/resp.json && echo ""
+          test "${STATUS}" = "200"
+          grep -q '"features"' /tmp/resp.json
+
+          echo "2. Checking /reverse returns HTTP 200 and GeoJSON features..."
+          REV_STATUS=$(curl -sS -o /tmp/rev.json -w '%{http_code}' --max-time 10 "${BASE_URL}/reverse?lat=42.5063&lon=1.5218")
+          cat /tmp/rev.json && echo ""
+          test "${REV_STATUS}" = "200"
+          grep -q '"features"' /tmp/rev.json
+          {{- end }}
+
+          {{- if and (eq $metrics "TRUE") (ne $rev "TRUE") }}
+          echo "3. Checking /metrics returns HTTP 200..."
+          METRICS_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 "${BASE_URL}/metrics")
+          test "${METRICS_STATUS}" = "200"
+          {{- end }}
+
+          echo "All Photon runtime checks passed!"
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      resources:
+        requests:
+          cpu: 50m
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+  volumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 16Mi
+{{- end }}
