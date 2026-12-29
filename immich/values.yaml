@@ -56,6 +56,8 @@ immich:
         externalDomain: "https://immich.intra.soernet.ca"
       passwordLogin:
         enabled: false
+      passkey:
+        enabled: false
       oauth:
         enabled: true
         issuerUrl: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
