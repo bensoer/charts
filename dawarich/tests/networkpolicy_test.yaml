@@ -69,6 +69,22 @@ tests:
               - protocol: TCP
                 port: 2322
         documentIndex: 1
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: traefik
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: traefik
+            ports:
+              - protocol: TCP
+                port: 8443
+              - protocol: TCP
+                port: 443
+        documentIndex: 0
 
   - it: disables all NetworkPolicies when networkPolicy.enabled is false
     set:
