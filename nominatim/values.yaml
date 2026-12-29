@@ -87,7 +87,7 @@ cnpgDatabase:
 # Temporary workspace for PBF download/import (/nominatim)
 workspace:
   persistence:
-    enabled: false
+    enabled: true
     existingClaim: ""
     accessMode: ReadWriteOnce
     storageClass: synology-nas-csi-iscsi-retain
