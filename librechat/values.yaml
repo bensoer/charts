@@ -310,6 +310,52 @@ librechat:
               - authorization_code
               - refresh_token
 
+        # remote - OpenRouter MCP (https://mcp.openrouter.ai/mcp).
+        # OAuth 2.1 public client with PKCE (S256) and dynamic client
+        # registration. OpenRouter's authorization server advertises
+        # token_endpoint_auth_methods_supported: ["none"] only, so a
+        # confidential client_secret is rejected and a long-lived shared
+        # API key is the weaker fallback (one key for every LibreChat user,
+        # no 7-day expiry, no per-connection spend cap). Do not set
+        # client_id, client_secret, or token_exchange_method: v0.8.9-rc1
+        # registers a public client when client_id is absent, and
+        # token_exchange_method would force client_secret_post.
+        # Endpoints below match https://mcp.openrouter.ai/.well-known/oauth-authorization-server.
+        # Without client_id, LibreChat discovers them and registers the
+        # callback from DOMAIN_SERVER:
+        #   https://librechat.intra.soernet.ca/api/mcp/openrouter/oauth/callback
+        # Each user approves consent in the browser. OpenRouter mints a
+        # dedicated key (7-day expiry, $10 default spend cap, editable on
+        # the consent screen) and LibreChat stores it encrypted with
+        # CREDS_KEY/CREDS_IV. startup: false so a missing consent does not
+        # block pod start. No Parameter Store entry: a missing required
+        # parameter would block the whole app, and there is no static secret.
+        openrouter:
+          type: streamable-http
+          title: OpenRouter MCP
+          url: https://mcp.openrouter.ai/mcp
+          requiresOAuth: true
+          startup: false
+          timeout: 120000
+          initTimeout: 60000
+          serverInstructions: true
+          oauth:
+            authorization_url: https://mcp.openrouter.ai/oauth/authorize
+            token_url: https://mcp.openrouter.ai/oauth/token
+            redirect_uri: https://librechat.intra.soernet.ca/api/mcp/openrouter/oauth/callback
+            revocation_endpoint: https://mcp.openrouter.ai/oauth/revoke
+            token_endpoint_auth_methods_supported:
+              - none
+            revocation_endpoint_auth_methods_supported:
+              - none
+            code_challenge_methods_supported:
+              - S256
+            grant_types_supported:
+              - authorization_code
+              - refresh_token
+            response_types_supported:
+              - code
+
       speech:
         stt:
           openai:
@@ -603,6 +649,10 @@ credentialsSecret:
       # live in Parameter Store; do not commit them here.
       MCP_TREK_CLIENT_ID: /k3s-homelab/librechat/mcp/trek_client_id
       MCP_TREK_CLIENT_SECRET: /k3s-homelab/librechat/mcp/trek_client_secret
+      # OpenRouter MCP (mcpServers.openrouter) has no Parameter Store key.
+      # It uses OAuth 2.1 dynamic registration as a public client. Do not
+      # add a placeholder here: this Secret is mounted with optional: false,
+      # so a missing parameter blocks the whole app from starting.
       # SendGrid SMTP password (EMAIL_USERNAME is literally apikey, this is
       # the API key). Backs the email config in configEnv above
       EMAIL_PASSWORD: /k3s-homelab/librechat/email/sendgrid_api_key
