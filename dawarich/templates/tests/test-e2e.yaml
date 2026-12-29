@@ -1,0 +1,105 @@
+{{- if .Values.tests.enabled }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "dawarich-wrapper.fullname" . }}-e2e-test"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    helm.sh/chart: {{ include "dawarich-wrapper.chart" . }}
+    app.kubernetes.io/name: {{ include "dawarich-wrapper.name" . }}-test
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    {{- if .Chart.AppVersion }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    {{- end }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: helm-test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 100
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test-dawarich
+      image: "{{ .Values.tests.image.repository }}:{{ .Values.tests.image.tag }}"
+      imagePullPolicy: {{ .Values.tests.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      command:
+        - /bin/sh
+        - -eu
+        - -c
+        - |
+          BASE_URL="http://{{ include "dawarich-wrapper.subchartFullname" . }}:{{ .Values.dawarich.service.port }}"
+          HOST_HEADER="{{ include "dawarich-wrapper.primaryHost" . }}"
+          {{- if eq .Values.dawarich.env.applicationProtocol "https" }}
+          PROTO_HEADER="X-Forwarded-Proto: https"
+          {{- else }}
+          PROTO_HEADER="X-Forwarded-Proto: http"
+          {{- end }}
+
+          echo "1. Checking /api/v1/health returns HTTP 200..."
+          HEALTH_STATUS=$(curl -sS --retry 5 --retry-delay 2 --retry-connrefused \
+            -H "Host: ${HOST_HEADER}" -H "${PROTO_HEADER}" \
+            -o /tmp/health.json -w '%{http_code}' --max-time 10 "${BASE_URL}/api/v1/health")
+          cat /tmp/health.json && echo ""
+          test "${HEALTH_STATUS}" = "200"
+
+          echo "2. Checking /users/sign_in returns HTTP 200 or 302..."
+          LOGIN_STATUS=$(curl -sS -D /tmp/login_headers.txt \
+            -H "Host: ${HOST_HEADER}" -H "${PROTO_HEADER}" \
+            -o /tmp/login.html -w '%{http_code}' --max-time 10 "${BASE_URL}/users/sign_in")
+          echo "Sign-in page status: ${LOGIN_STATUS}"
+          test "${LOGIN_STATUS}" = "200" -o "${LOGIN_STATUS}" = "302"
+          if [ "${LOGIN_STATUS}" = "302" ]; then
+            grep -i "^location:" /tmp/login_headers.txt || true
+          fi
+
+          if [ "${LOGIN_STATUS}" = "200" ]; then
+            {{- if .Values.dawarich.env.oidcIssuer }}
+            echo "3. Checking OIDC provider ({{ .Values.dawarich.env.oidcProviderName | default "Openid Connect" }}) is rendered on /users/sign_in..."
+            grep -q "{{ .Values.dawarich.env.oidcProviderName | default "Openid Connect" }}" /tmp/login.html
+            {{- end }}
+
+            {{- if eq (default "true" .Values.dawarich.env.allowEmailPasswordLogin) "false" }}
+            echo "4. Checking email/password login form is hidden (SSO-only)..."
+            if grep -q 'id="user_password"' /tmp/login.html; then
+              echo "ERROR: email/password login form should be hidden when ALLOW_EMAIL_PASSWORD_LOGIN=false"
+              exit 1
+            fi
+            {{- end }}
+          fi
+
+          echo "5. Checking unauthenticated access to protected API fails closed (401/302)..."
+          AUTH_STATUS=$(curl -sS \
+            -H "Host: ${HOST_HEADER}" -H "${PROTO_HEADER}" \
+            -o /dev/null -w '%{http_code}' --max-time 10 "${BASE_URL}/api/v1/points")
+          echo "Protected API status: ${AUTH_STATUS}"
+          test "${AUTH_STATUS}" = "401" -o "${AUTH_STATUS}" = "302"
+
+          echo "All Dawarich runtime checks passed!"
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      resources:
+        requests:
+          cpu: 50m
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+  volumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 16Mi
+{{- end }}

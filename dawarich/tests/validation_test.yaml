@@ -1,0 +1,112 @@
+suite: chart validation tests
+templates:
+  - validate.yaml
+release:
+  name: dawarich
+  namespace: dawarich
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: fails when dawarich.keyBase.value is set directly in values.yaml
+    set:
+      dawarich:
+        keyBase:
+          value: "inline-secret"
+    asserts:
+      - failedTemplate:
+          errorPattern: "maxLength"
+
+  - it: fails when dawarich.postgresql.auth.password is set directly in values.yaml
+    set:
+      dawarich:
+        postgresql:
+          auth:
+            password: "inline-password"
+    asserts:
+      - failedTemplate:
+          errorPattern: "maxLength"
+
+  - it: fails when dawarich.redis.redisPassword is set directly in values.yaml
+    set:
+      dawarich:
+        redis:
+          redisPassword: "inline-redis-password"
+    asserts:
+      - failedTemplate:
+          errorPattern: "maxLength"
+
+  - it: rejects sensitive keys in dawarich.env ConfigMap
+    set:
+      dawarich:
+        env:
+          secretKeyBase: "plaintext"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: rejects arbitrary *_PASSWORD key in dawarich.env ConfigMap
+    set:
+      dawarich:
+        env:
+          customPassword: "plaintext"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: fails when both keyBaseSecret.existingSecret and keyBaseSecret.eso.enabled are set
+    set:
+      keyBaseSecret:
+        existingSecret: custom-kb
+        eso:
+          enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "mutually exclusive"
+
+  - it: fails when keyBaseSecret SSM path does not start with /
+    set:
+      keyBaseSecret:
+        eso:
+          remoteRefKey: k3s-homelab/dawarich/secret_key_base
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: fails when traefik.ingressRoute.domain is not in dawarich.dawarich.hosts
+    set:
+      traefik:
+        ingressRoute:
+          domain: other.example.com
+    asserts:
+      - failedTemplate:
+          errorPattern: "dawarich\\.dawarich\\.hosts must include"
+
+  - it: fails when traefik TLS is enabled but applicationProtocol is http
+    set:
+      dawarich:
+        env:
+          applicationProtocol: "http"
+    asserts:
+      - failedTemplate:
+          errorPattern: "applicationProtocol must be 'https'"
+
+  - it: fails when upstream ingress and traefik ingressRoute are both enabled
+    set:
+      dawarich:
+        ingress:
+          enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "dawarich\\.ingress\\.enabled must be false"
+
+  - it: fails when image tag is latest and allowLatestTag is false
+    set:
+      dawarich:
+        image:
+          tag: "latest"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Mutable image tag 'latest' is disallowed"
