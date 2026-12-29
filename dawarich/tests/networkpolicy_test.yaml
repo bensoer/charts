@@ -48,6 +48,28 @@ tests:
           value: dawarich-cluster
         documentIndex: 3
 
+  - it: allows Photon egress port on web and sidekiq when photonApiHost is set
+    set:
+      dawarich:
+        env:
+          photonApiHost: "photon.photon.svc.cluster.local:2322"
+          photonApiUseHttps: "false"
+    asserts:
+      - contains:
+          path: spec.egress
+          content:
+            ports:
+              - protocol: TCP
+                port: 2322
+        documentIndex: 0
+      - contains:
+          path: spec.egress
+          content:
+            ports:
+              - protocol: TCP
+                port: 2322
+        documentIndex: 1
+
   - it: disables all NetworkPolicies when networkPolicy.enabled is false
     set:
       networkPolicy:
