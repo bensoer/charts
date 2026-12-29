@@ -1,0 +1,27 @@
+Dawarich has been deployed!
+
+1. Application URL:
+{{- if .Values.traefik.ingressRoute.enabled }}
+  https://{{ .Values.traefik.ingressRoute.domain }}
+{{- else }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "dawarich-wrapper.subchartFullname" . }} {{ .Values.dawarich.service.port }}:{{ .Values.dawarich.service.port }}
+{{- end }}
+
+2. Database:
+{{- if .Values.cnpgDatabase.enabled }}
+  CNPG Cluster: {{ include "dawarich-wrapper.cnpgClusterName" . }} (PostGIS enabled)
+{{- else }}
+  External PostgreSQL using secret: {{ .Values.dawarich.postgresql.auth.existingSecret }}
+{{- end }}
+
+3. Secrets (External Secrets Operator):
+  - Key Base Secret: {{ include "dawarich-wrapper.keyBaseSecretName" . }}
+{{- if and .Values.dawarich.redis.enabled .Values.dawarich.redis.auth }}
+  - Redis Auth Secret: {{ include "dawarich-wrapper.redisSecretName" . }}
+{{- end }}
+{{- if or .Values.credentialsSecret.eso.enabled .Values.credentialsSecret.existingSecret }}
+  - Credentials Env Secret: {{ include "dawarich-wrapper.credentialsSecretName" . }}
+{{- end }}
+
+4. Run end-to-end verification:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
