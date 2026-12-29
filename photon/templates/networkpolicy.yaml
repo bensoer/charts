@@ -15,12 +15,14 @@ spec:
     - Egress
   ingress:
     - from:
+        {{- if .Values.traefik.ingressRoute.enabled }}
         - namespaceSelector:
             matchLabels:
               {{- toYaml .Values.networkPolicy.traefikNamespaceSelector | nindent 14 }}
           podSelector:
             matchLabels:
               {{- toYaml .Values.networkPolicy.traefikPodSelector | nindent 14 }}
+        {{- end }}
         {{- range $ns := .Values.networkPolicy.allowedClientNamespaces }}
         - namespaceSelector:
             matchLabels:

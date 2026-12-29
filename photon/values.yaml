@@ -113,10 +113,10 @@ nodeSelector: {}
 tolerations: []
 affinity: {}
 
-# Traefik IngressRoute & Cert-Manager Certificate
+# Traefik IngressRoute & Cert-Manager Certificate (disabled by default: Photon is an internal API with no UI)
 traefik:
   ingressRoute:
-    enabled: true
+    enabled: false
     domain: photon.intra.soernet.ca
     entryPoints:
       - websecure
