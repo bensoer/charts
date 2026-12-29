@@ -1,0 +1,91 @@
+{{- if .Values.tests.enabled }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "trek-wrapper.fullname" . }}-e2e-test"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    helm.sh/chart: {{ include "trek-wrapper.chart" . }}
+    app.kubernetes.io/name: {{ include "trek-wrapper.name" . }}-test
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    {{- if .Chart.AppVersion }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    {{- end }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: helm-test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 100
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test-trek
+      image: "{{ .Values.tests.image.repository }}:{{ .Values.tests.image.tag }}"
+      imagePullPolicy: {{ .Values.tests.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      command:
+        - /bin/sh
+        - -eu
+        - -c
+        - |
+          BASE_URL="http://{{ include "trek-wrapper.subchartFullname" . }}:{{ .Values.trek.service.port }}"
+          {{- if eq (default "false" .Values.trek.env.FORCE_HTTPS) "true" }}
+          PROTO_HEADER="X-Forwarded-Proto: https"
+          {{- else }}
+          PROTO_HEADER="X-Forwarded-Proto: http"
+          {{- end }}
+
+          echo "1. Checking /api/health returns HTTP 200..."
+          HEALTH_STATUS=$(curl -sS --retry 5 --retry-delay 2 --retry-connrefused \
+            -H "${PROTO_HEADER}" \
+            -o /tmp/health.json -w '%{http_code}' --max-time 10 "${BASE_URL}/api/health")
+          cat /tmp/health.json && echo ""
+          test "${HEALTH_STATUS}" = "200"
+
+          echo "2. Checking /api/health/ready returns HTTP 200 (DB connected)..."
+          READY_STATUS=$(curl -sS \
+            -H "${PROTO_HEADER}" \
+            -o /tmp/ready.json -w '%{http_code}' --max-time 10 "${BASE_URL}/api/health/ready")
+          cat /tmp/ready.json && echo ""
+          test "${READY_STATUS}" = "200"
+
+          echo "3. Checking unauthenticated access to protected API fails closed (401)..."
+          AUTH_STATUS=$(curl -sS \
+            -H "${PROTO_HEADER}" \
+            -o /dev/null -w '%{http_code}' --max-time 10 "${BASE_URL}/api/trips")
+          echo "Protected API status: ${AUTH_STATUS}"
+          test "${AUTH_STATUS}" = "401"
+
+          echo "4. Checking HSTS and CSP security headers on /login..."
+          HEADERS=$(curl -sS -D - -o /dev/null --max-time 10 -H "${PROTO_HEADER}" "${BASE_URL}/login")
+          echo "${HEADERS}" | grep -iq "strict-transport-security:"
+          echo "${HEADERS}" | grep -iq "content-security-policy:"
+
+          echo "All TREK runtime checks passed!"
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      resources:
+        requests:
+          cpu: 50m
+          memory: 32Mi
+        limits:
+          memory: 64Mi
+  volumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 16Mi
+{{- end }}

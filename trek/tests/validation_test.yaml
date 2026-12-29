@@ -1,0 +1,99 @@
+suite: chart validation and security hardening tests
+templates:
+  - validate.yaml
+release:
+  name: trek
+  namespace: trek
+tests:
+  - it: passes validation with default hardened values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: fails when trek.generateEncryptionKey is true
+    set:
+      trek:
+        generateEncryptionKey: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "generateEncryptionKey must be false"
+
+  - it: fails when trek.database.url is set inline in values.yaml
+    set:
+      trek:
+        database:
+          url: "postgres://trek:pw@db:5432/trek"
+    asserts:
+      - failedTemplate:
+          errorPattern: "maxLength"
+
+  - it: fails when trek.secretEnv.ENCRYPTION_KEY is set inline in values.yaml
+    set:
+      trek:
+        secretEnv:
+          ENCRYPTION_KEY: "inline-secret"
+    asserts:
+      - failedTemplate:
+          errorPattern: "maxLength"
+
+  - it: rejects sensitive keys in trek.env ConfigMap
+    set:
+      trek:
+        env:
+          ENCRYPTION_KEY: "plaintext"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: rejects sensitive keys in extraConfigMap.data
+    set:
+      extraConfigMap:
+        data:
+          SMTP_PASS: "plaintext"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: fails when cnpgDatabase.enableSuperuserAccess is true
+    set:
+      cnpgDatabase:
+        enableSuperuserAccess: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "non-superuser"
+
+  - it: enforces FORCE_HTTPS=true when TLS and enforceHardening are enabled
+    set:
+      trek:
+        env:
+          FORCE_HTTPS: "false"
+    asserts:
+      - failedTemplate:
+          errorPattern: "FORCE_HTTPS must be 'true'"
+
+  - it: enforces runAsNonRoot when enforceHardening is true
+    set:
+      trek:
+        podSecurityContext:
+          runAsNonRoot: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "runAsNonRoot must be true"
+
+  - it: forbids TREK_PLUGIN_PERMISSIONS=off when enforceHardening is true
+    set:
+      extraConfigMap:
+        data:
+          TREK_PLUGIN_PERMISSIONS: "off"
+    asserts:
+      - failedTemplate:
+          errorPattern: "TREK_PLUGIN_PERMISSIONS=off is disallowed"
+
+  - it: fails when image tag is latest and allowLatestTag is false
+    set:
+      trek:
+        image:
+          tag: "latest"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Mutable image tag 'latest' is disallowed"
