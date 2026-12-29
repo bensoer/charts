@@ -265,6 +265,39 @@ librechat:
           headers:
             Authorization: 'Bearer ${MCP_EXA_TOKEN}'
 
+        # remote - TREK (https://trek.intra.soernet.ca/mcp). Pre-created
+        # OAuth 2.1 confidential client; client_id/client_secret come from
+        # Parameter Store. Do not wrap this in npx mcp-remote: that binary
+        # only does the browser authorization_code flow against a localhost
+        # callback, which cannot complete inside this pod. LibreChat runs
+        # the same grant itself and stores the user token encrypted with
+        # CREDS_KEY/CREDS_IV. startup: false so a missing consent does not
+        # block pod start. The TREK client must list this exact redirect
+        # URI (Settings -> Integrations -> MCP Configuration -> OAuth 2.1
+        # Clients); a localhost/editor preset will be rejected:
+        #   https://librechat.intra.soernet.ca/api/mcp/trek/oauth/callback
+        # Scope is omitted so TREK uses the scopes already allowed on that
+        # client. Token endpoint auth is client_secret_post (TREK discovery).
+        trek:
+          type: streamable-http
+          url: https://trek.intra.soernet.ca/mcp
+          requiresOAuth: true
+          startup: false
+          timeout: 120000
+          initTimeout: 60000
+          serverInstructions: true
+          oauth:
+            authorization_url: https://trek.intra.soernet.ca/oauth/authorize
+            token_url: https://trek.intra.soernet.ca/oauth/token
+            client_id: '${MCP_TREK_CLIENT_ID}'
+            client_secret: '${MCP_TREK_CLIENT_SECRET}'
+            redirect_uri: https://librechat.intra.soernet.ca/api/mcp/trek/oauth/callback
+            token_exchange_method: default_post
+            token_endpoint_auth_methods_supported:
+              - client_secret_post
+            grant_types_supported:
+              - authorization_code
+              - refresh_token
 
       speech:
         stt:
@@ -555,6 +588,10 @@ credentialsSecret:
       MCP_GITHUB_TOKEN: /k3s-homelab/librechat/mcp/github_token
       MCP_CONTEXT7_TOKEN: /k3s-homelab/librechat/mcp/context7_token
       MCP_EXA_TOKEN: /k3s-homelab/librechat/mcp/exa_token
+      # TREK OAuth 2.1 confidential client (mcpServers.trek). Real values
+      # live in Parameter Store; do not commit them here.
+      MCP_TREK_CLIENT_ID: /k3s-homelab/librechat/mcp/trek_client_id
+      MCP_TREK_CLIENT_SECRET: /k3s-homelab/librechat/mcp/trek_client_secret
       # SendGrid SMTP password (EMAIL_USERNAME is literally apikey, this is
       # the API key). Backs the email config in configEnv above
       EMAIL_PASSWORD: /k3s-homelab/librechat/email/sendgrid_api_key
