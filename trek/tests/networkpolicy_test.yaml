@@ -27,6 +27,22 @@ tests:
               - protocol: TCP
                 port: 587
         documentIndex: 0
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: traefik
+                podSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: traefik
+            ports:
+              - protocol: TCP
+                port: 8443
+              - protocol: TCP
+                port: 443
+        documentIndex: 0
       - equal:
           path: metadata.name
           value: trek-cluster
