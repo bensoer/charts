@@ -176,6 +176,15 @@ librechat:
       # Per-user secrets (each user their own key): use customUserVars - the
       # UI collects the value once, stores it encrypted with CREDS_KEY/
       # CREDS_IV (from the credentials Secret) and substitutes it per request.
+      # Exempt internal Traefik VIP (192.168.10.200:443) and TREK hostname from
+      # LibreChat's MCP SSRF guard so OAuth discovery and streamable-http
+      # inspection can reach https://trek.intra.soernet.ca/mcp without
+      # restricting public MCP servers via allowedDomains.
+      mcpSettings:
+        allowedAddresses:
+          - '192.168.10.200:443'
+          - 'trek.intra.soernet.ca:443'
+
       mcpServers:
         # stdio (uvx) - time tools, image ships uv/uvx
         time:
