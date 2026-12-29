@@ -37,6 +37,11 @@ spec:
           podSelector:
             matchLabels:
               {{- toYaml .Values.networkPolicy.traefikPodSelector | nindent 14 }}
+        {{- range $ns := .Values.networkPolicy.allowedClientNamespaces }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $ns }}
+        {{- end }}
         {{- if .Values.tests.enabled }}
         - podSelector:
             matchLabels:
