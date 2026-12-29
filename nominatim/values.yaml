@@ -1,0 +1,155 @@
+# Default values for nominatim (mediagis/nominatim + CNPG PostGIS)
+#
+# Non-sensitive configuration is stored in a ConfigMap.
+# Database credentials come from the CNPG-managed <cluster>-app Secret.
+# Optional extra secrets must use ESO (secrets.eso) or secrets.existingSecret.
+
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 1
+
+image:
+  repository: docker.io/mediagis/nominatim
+  tag: "5.3"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+# Hardened non-root security context (Ubuntu 24.04 UID/GID 1000)
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  port: 8080
+
+# Non-sensitive Nominatim configuration rendered into nominatim-config ConfigMap
+configMap:
+  existingName: ""
+  data:
+    PBF_URL: "https://download.geofabrik.de/north-america/canada-latest.osm.pbf"
+    IMPORT_STYLE: "full"
+    REVERSE_ONLY: "false"
+    THREADS: "2"
+    GUNICORN_WORKERS: "2"
+    WARMUP_ON_STARTUP: "false"
+    NOMINATIM_TOKENIZER: "icu"
+    USER_AGENT: "mediagis/nominatim-docker:5.3"
+
+# Optional sensitive configuration via ESO or pre-existing Secret
+secrets:
+  existingSecret: ""
+  eso:
+    enabled: false
+    refreshPolicy: OnChange
+    deletionPolicy: Retain
+    secretStore:
+      name: aws-use1-parameter-store-cluster-secret-store
+      kind: ClusterSecretStore
+    data: {}
+
+# CNPG PostgreSQL Cluster with PostGIS + hstore extensions
+cnpgDatabase:
+  enabled: true
+  clusterName: ""
+  instances: 1
+  enableSuperuserAccess: false
+  imageName: ghcr.io/cloudnative-pg/postgis:17-3-standard-trixie
+  database: nominatim
+  owner: nominatim
+  size: 30Gi
+  storageClass: synology-nas-csi-iscsi-retain
+  resources:
+    requests:
+      cpu: "1"
+      memory: 2Gi
+    limits:
+      memory: 2Gi
+
+# Temporary workspace for PBF download/import (/nominatim)
+workspace:
+  persistence:
+    enabled: false
+    existingClaim: ""
+    accessMode: ReadWriteOnce
+    storageClass: synology-nas-csi-iscsi-retain
+    size: 10Gi
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 2Gi
+  limits:
+    memory: 2Gi
+
+# Generous startupProbe for initial PBF download & Nominatim import into CNPG
+startupProbe:
+  enabled: true
+  initialDelaySeconds: 10
+  periodSeconds: 15
+  timeoutSeconds: 5
+  failureThreshold: 480
+
+livenessProbe:
+  enabled: true
+  periodSeconds: 30
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  enabled: true
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# NetworkPolicies restricting ingress/egress (cluster-internal only)
+networkPolicy:
+  enabled: true
+  allowPbfDownloadEgress: true
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  cnpgOperatorNamespaceSelector:
+    kubernetes.io/metadata.name: cnpg-operator
+  allowedClientNamespaces:
+    - dawarich
+    - trek
+  extraIngress: []
+  extraEgress: []
+
+# Helm test pod configuration
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: "8.12.1"
+    pullPolicy: IfNotPresent
+  query: "Canada"
+  lat: "45.4236"
+  lon: "-75.7009"
+
+# Chart-time validation controls
+validation:
+  validateSsmPaths: true
+  allowLatestTag: false
