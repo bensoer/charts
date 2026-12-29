@@ -69,7 +69,7 @@ trek:
     FORCE_HTTPS: "true"
     HSTS_INCLUDE_SUBDOMAINS: "true"
     TRUST_PROXY: "1"
-    ALLOW_INTERNAL_NETWORK: "false"
+    ALLOW_INTERNAL_NETWORK: "true"
     # OIDC SSO (AWS Cognito) — OIDC_ONLY=true disables password login/registration
     OIDC_ISSUER: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
     OIDC_DISPLAY_NAME: "Cognito"
@@ -180,6 +180,7 @@ credentialsSecret:
       OIDC_CLIENT_ID: /k3s-homelab/trek/oauth/client_id
       OIDC_CLIENT_SECRET: /k3s-homelab/trek/oauth/client_secret
       SMTP_PASS: /k3s-homelab/trek/smtp/password
+      UNSPLASH_ACCESS_KEY: /k3s-homelab/trek/unsplash/access_key
 
 # NetworkPolicies for trek and CNPG postgres
 networkPolicy:
@@ -193,7 +194,14 @@ networkPolicy:
     kubernetes.io/metadata.name: kube-system
   cnpgOperatorNamespaceSelector:
     kubernetes.io/metadata.name: cnpg-operator
-  extraEgress: []
+  extraEgress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dawarich
+      ports:
+        - protocol: TCP
+          port: 3000
 
 # Helm test pod configuration
 tests:

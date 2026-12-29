@@ -311,6 +311,9 @@ networkPolicy:
     kubernetes.io/metadata.name: kube-system
   cnpgOperatorNamespaceSelector:
     kubernetes.io/metadata.name: cnpg-operator
+  # Additional namespaces allowed to query Dawarich web API directly in-cluster (e.g. trek)
+  allowedClientNamespaces:
+    - trek
   extraEgress: []
 
 # Helm test pod configuration
