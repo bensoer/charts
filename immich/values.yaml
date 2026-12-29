@@ -124,7 +124,7 @@ immich:
             resources:
               requests:
                 cpu: 50m
-                memory: 64Mi
+                memory: 256Mi
               limits:
                 memory: 256Mi
     persistence:
@@ -172,9 +172,9 @@ immich:
             resources:
               requests:
                 cpu: 250m
-                memory: 512Mi
+                memory: 1536Mi
               limits:
-                memory: 2Gi
+                memory: 1536Mi
     persistence:
       cache:
         enabled: true
@@ -216,9 +216,9 @@ immich:
             resources:
               requests:
                 cpu: 250m
-                memory: 1Gi
+                memory: 2Gi
               limits:
-                memory: 4Gi
+                memory: 2Gi
     persistence:
       cache:
         enabled: true
@@ -251,9 +251,9 @@ cnpgDatabase:
   resources:
     requests:
       cpu: 200m
-      memory: 512Mi
+      memory: 1Gi
     limits:
-      memory: 2Gi
+      memory: 1Gi
 
 # Traefik IngressRoute & Cert-Manager Certificate
 traefik:
