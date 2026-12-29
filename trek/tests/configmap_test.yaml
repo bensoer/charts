@@ -1,0 +1,36 @@
+suite: extra configmap tests
+templates:
+  - configmap.yaml
+release:
+  name: trek
+  namespace: trek
+tests:
+  - it: renders extra ConfigMap with SendGrid SMTP and plugin hardening settings
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.name
+          value: trek-extra-config
+      - equal:
+          path: data.SMTP_HOST
+          value: "smtp.sendgrid.net"
+      - equal:
+          path: data.SMTP_PORT
+          value: "587"
+      - equal:
+          path: data.SMTP_USER
+          value: "apikey"
+      - equal:
+          path: data.TREK_PLUGIN_PERMISSIONS
+          value: "on"
+
+  - it: skips extra ConfigMap when disabled
+    set:
+      extraConfigMap:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

@@ -1,0 +1,45 @@
+suite: traefik and cert-manager tests
+templates:
+  - certificate.yaml
+  - middleware.yaml
+  - ingressroute.yaml
+release:
+  name: trek
+  namespace: trek
+tests:
+  - it: renders Certificate, Middleware, and IngressRoute by default
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: certificate.yaml
+      - equal:
+          path: spec.secretName
+          value: trek-cert
+        template: certificate.yaml
+      - hasDocuments:
+          count: 1
+        template: middleware.yaml
+      - equal:
+          path: spec.headers.contentTypeNosniff
+          value: true
+        template: middleware.yaml
+      - hasDocuments:
+          count: 1
+        template: ingressroute.yaml
+      - equal:
+          path: spec.routes[0].match
+          value: Host(`trek.intra.soernet.ca`) && PathPrefix(`/`)
+        template: ingressroute.yaml
+      - equal:
+          path: spec.routes[0].services[0].port
+          value: 3000
+        template: ingressroute.yaml
+
+  - it: skips Traefik and CertManager resources when disabled
+    set:
+      traefik:
+        ingressRoute:
+          enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

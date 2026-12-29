@@ -1,0 +1,210 @@
+# Wrapper chart for TREK (https://github.com/liketrek/TREK)
+#
+# Extends the official TREK Helm chart (https://chart.liketrek.com) and
+# integrates it with the homelab stack:
+#   - Traefik IngressRoute (with WebSocket /ws support) + Security Headers Middleware
+#   - Cert-Manager Certificate (letsencrypt-prod-cluster-issuer)
+#   - CNPG PostgreSQL Cluster (non-superuser owner, upstream SQLite disabled via TREK_DB_URL)
+#   - AWS SSM Parameter Store secrets via External Secrets Operator (ESO)
+#   - Non-sensitive configuration in ConfigMaps only; zero secrets in values.yaml
+#   - Security Hardening enforcement (non-root 1000, FORCE_HTTPS, TRUST_PROXY, OIDC_ONLY, etc.)
+#   - NetworkPolicies and Helm-time validation (_validation.tpl + values.schema.json)
+
+nameOverride: ""
+fullnameOverride: ""
+
+trek:
+  fullnameOverride: trek
+
+  image:
+    repository: mauriceboe/trek
+    tag: "5.3.1"
+    pullPolicy: IfNotPresent
+
+  updateStrategy: Recreate
+
+  # Security Hardening: run as non-root node user (1000:1000) with dropped capabilities
+  podSecurityContext:
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+
+  # Secrets must come from ESO-managed trek-credentials (never inline in values.yaml)
+  generateEncryptionKey: false
+  existingSecret: trek-credentials
+  existingSecretKey: ENCRYPTION_KEY
+
+  # Keep all secretEnv fields empty; sensitive values are injected via existingSecret / extraEnvFrom
+  secretEnv:
+    ENCRYPTION_KEY: ""
+    ADMIN_EMAIL: ""
+    ADMIN_PASSWORD: ""
+    OIDC_CLIENT_SECRET: ""
+    SMTP_PASS: ""
+
+  # CNPG Postgres connection URI from trek-cluster-app Secret
+  database:
+    url: ""
+    existingSecret: trek-cluster-app
+    existingSecretKey: uri
+
+  # Non-sensitive TREK configuration rendered into trek-config ConfigMap
+  env:
+    NODE_ENV: "production"
+    PORT: "3000"
+    TZ: "America/Vancouver"
+    LOG_LEVEL: "info"
+    APP_URL: "https://trek.intra.soernet.ca"
+    ALLOWED_ORIGINS: "https://trek.intra.soernet.ca"
+    FORCE_HTTPS: "true"
+    HSTS_INCLUDE_SUBDOMAINS: "true"
+    TRUST_PROXY: "1"
+    ALLOW_INTERNAL_NETWORK: "false"
+    # OIDC SSO (AWS Cognito) — OIDC_ONLY=true disables password login/registration
+    OIDC_ISSUER: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
+    OIDC_DISPLAY_NAME: "Cognito"
+    OIDC_ONLY: "true"
+    OIDC_SCOPE: "openid email profile"
+
+  # Inject ESO-synced credentials Secret and extra non-sensitive ConfigMap
+  extraEnvFrom:
+    - configMapRef:
+        name: trek-extra-config
+    - secretRef:
+        name: trek-credentials
+
+  persistence:
+    enabled: true
+    data:
+      size: 2Gi
+      storageClass: synology-nas-csi-iscsi-retain
+    uploads:
+      size: 5Gi
+      storageClass: synology-nas-csi-iscsi-retain
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 512Mi
+
+  service:
+    type: ClusterIP
+    port: 3000
+
+  # Disable upstream Kubernetes Ingress and HTTPRoute; Traefik IngressRoute is used instead
+  ingress:
+    enabled: false
+  httpRoute:
+    enabled: false
+
+# Additional non-sensitive configuration rendered into trek-extra-config ConfigMap
+extraConfigMap:
+  enabled: true
+  data:
+    SMTP_HOST: "smtp.sendgrid.net"
+    SMTP_PORT: "587"
+    SMTP_SECURE: "false"
+    SMTP_USER: "apikey"
+    SMTP_FROM: "support@projectterris.com"
+    TREK_PLUGINS_ENABLED: "true"
+    TREK_PLUGIN_PERMISSIONS: "on"
+
+# CNPG PostgreSQL Cluster (non-superuser owner per TREK Postgres requirements)
+cnpgDatabase:
+  enabled: true
+  clusterName: ""
+  instances: 1
+  enableSuperuserAccess: false
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.5
+  database: trek
+  owner: trek
+  size: 10Gi
+  storageClass: synology-nas-csi-iscsi-retain
+  resources:
+    requests:
+      cpu: 100m
+      memory: 1Gi
+    limits:
+      memory: 1Gi
+
+# Traefik IngressRoute & Cert-Manager Certificate
+traefik:
+  ingressRoute:
+    enabled: true
+    domain: trek.intra.soernet.ca
+    entryPoints:
+      - websecure
+    issuer: letsencrypt-prod-cluster-issuer
+    issuerKind: ClusterIssuer
+    tls:
+      enabled: true
+      createCertificate: true
+      secretName: ""
+    securityHeaders:
+      enabled: true
+      stsSeconds: 31536000
+      stsIncludeSubdomains: true
+      stsPreload: false
+      contentTypeNosniff: true
+      frameDeny: true
+      referrerPolicy: "strict-origin-when-cross-origin"
+    observability:
+      accessLogs: true
+      metrics: true
+      tracing: true
+
+# ESO ExternalSecret for sensitive TREK environment variables
+credentialsSecret:
+  existingSecret: ""
+  eso:
+    enabled: true
+    refreshPolicy: OnChange
+    deletionPolicy: Retain
+    secretStore:
+      name: aws-use1-parameter-store-cluster-secret-store
+      kind: ClusterSecretStore
+    data:
+      ENCRYPTION_KEY: /k3s-homelab/trek/encryption_key
+      OIDC_CLIENT_ID: /k3s-homelab/trek/oauth/client_id
+      OIDC_CLIENT_SECRET: /k3s-homelab/trek/oauth/client_secret
+      SMTP_PASS: /k3s-homelab/trek/smtp/password
+
+# NetworkPolicies for trek and CNPG postgres
+networkPolicy:
+  enabled: true
+  allowInternetEgress: true
+  traefikNamespaceSelector:
+    kubernetes.io/metadata.name: traefik
+  traefikPodSelector:
+    app.kubernetes.io/name: traefik
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  cnpgOperatorNamespaceSelector:
+    kubernetes.io/metadata.name: cnpg-operator
+  extraEgress: []
+
+# Helm test pod configuration
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: "8.12.1"
+    pullPolicy: IfNotPresent
+
+# Chart-time validation & Security Hardening enforcement
+validation:
+  validateSsmPaths: true
+  allowLatestTag: false
+  enforceHardening: true

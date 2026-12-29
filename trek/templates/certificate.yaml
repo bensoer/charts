@@ -1,0 +1,17 @@
+{{- if and .Values.traefik.ingressRoute.enabled .Values.traefik.ingressRoute.tls.enabled .Values.traefik.ingressRoute.tls.createCertificate }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "trek-wrapper.tlsSecretName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "trek-wrapper.labels" . | nindent 4 }}
+spec:
+  commonName: {{ .Values.traefik.ingressRoute.domain }}
+  secretName: {{ include "trek-wrapper.tlsSecretName" . }}
+  dnsNames:
+    - {{ .Values.traefik.ingressRoute.domain }}
+  issuerRef:
+    kind: {{ .Values.traefik.ingressRoute.issuerKind }}
+    name: {{ .Values.traefik.ingressRoute.issuer }}
+{{- end }}

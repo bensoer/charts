@@ -1,0 +1,13 @@
+{{- if .Values.extraConfigMap.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "trek-wrapper.fullname" . }}-extra-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "trek-wrapper.labels" . | nindent 4 }}
+data:
+  {{- range $key := keys .Values.extraConfigMap.data | sortAlpha }}
+  {{ $key }}: {{ index $.Values.extraConfigMap.data $key | quote }}
+  {{- end }}
+{{- end }}

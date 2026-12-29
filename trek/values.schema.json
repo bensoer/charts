@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "TREK Wrapper Helm Chart Values",
+  "type": "object",
+  "required": [
+    "trek",
+    "extraConfigMap",
+    "cnpgDatabase",
+    "traefik",
+    "credentialsSecret",
+    "networkPolicy",
+    "tests",
+    "validation"
+  ],
+  "properties": {
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "trek": {
+      "type": "object",
+      "properties": {
+        "generateEncryptionKey": { "type": "boolean" },
+        "existingSecret": { "type": "string" },
+        "secretEnv": {
+          "type": "object",
+          "properties": {
+            "ENCRYPTION_KEY": { "type": "string", "maxLength": 0 },
+            "ADMIN_EMAIL": { "type": "string", "maxLength": 0 },
+            "ADMIN_PASSWORD": { "type": "string", "maxLength": 0 },
+            "OIDC_CLIENT_SECRET": { "type": "string", "maxLength": 0 },
+            "SMTP_PASS": { "type": "string", "maxLength": 0 }
+          }
+        },
+        "database": {
+          "type": "object",
+          "properties": {
+            "url": { "type": "string", "maxLength": 0 },
+            "existingSecret": { "type": "string" },
+            "existingSecretKey": { "type": "string" }
+          }
+        },
+        "env": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "extraConfigMap": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "data": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "cnpgDatabase": {
+      "type": "object",
+      "required": ["enabled", "instances", "size"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "instances": { "type": "integer", "minimum": 1 },
+        "enableSuperuserAccess": { "type": "boolean" },
+        "database": { "type": "string", "minLength": 1 },
+        "owner": { "type": "string", "minLength": 1 },
+        "size": { "type": "string", "pattern": "^[0-9]+(Gi|Mi|Ti)$" }
+      }
+    },
+    "traefik": {
+      "type": "object",
+      "required": ["ingressRoute"],
+      "properties": {
+        "ingressRoute": {
+          "type": "object",
+          "required": ["enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "domain": { "type": "string" },
+            "issuer": { "type": "string" },
+            "issuerKind": { "type": "string", "enum": ["ClusterIssuer", "Issuer"] }
+          }
+        }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" }
+      }
+    },
+    "validation": {
+      "type": "object",
+      "properties": {
+        "validateSsmPaths": { "type": "boolean" },
+        "allowLatestTag": { "type": "boolean" },
+        "enforceHardening": { "type": "boolean" }
+      }
+    }
+  }
+}

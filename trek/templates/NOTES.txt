@@ -1,0 +1,21 @@
+TREK has been deployed!
+
+1. Application URL:
+{{- if .Values.traefik.ingressRoute.enabled }}
+  https://{{ .Values.traefik.ingressRoute.domain }}
+{{- else }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "trek-wrapper.subchartFullname" . }} {{ .Values.trek.service.port }}:{{ .Values.trek.service.port }}
+{{- end }}
+
+2. Database:
+{{- if .Values.cnpgDatabase.enabled }}
+  CNPG Cluster: {{ include "trek-wrapper.cnpgClusterName" . }} (non-superuser owner)
+{{- else }}
+  External PostgreSQL using secret: {{ .Values.trek.database.existingSecret }}
+{{- end }}
+
+3. Secrets (External Secrets Operator):
+  - Credentials Secret: {{ include "trek-wrapper.credentialsSecretName" . }}
+
+4. Run end-to-end verification:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
