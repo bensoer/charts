@@ -1,0 +1,44 @@
+suite: cnpg postgres tests
+templates:
+  - postgres.yaml
+release:
+  name: dawarich
+  namespace: dawarich
+tests:
+  - it: renders CNPG Cluster with PostGIS image and extension init SQL
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Cluster
+      - isAPIVersion:
+          of: postgresql.cnpg.io/v1
+      - equal:
+          path: metadata.name
+          value: dawarich-cluster
+      - equal:
+          path: spec.imageName
+          value: ghcr.io/cloudnative-pg/postgis:17-3-standard-trixie
+      - equal:
+          path: spec.bootstrap.initdb.database
+          value: dawarich
+      - equal:
+          path: spec.bootstrap.initdb.owner
+          value: dawarich
+      - contains:
+          path: spec.bootstrap.initdb.postInitApplicationSQL
+          content: "CREATE EXTENSION IF NOT EXISTS postgis;"
+      - equal:
+          path: spec.storage.size
+          value: 10Gi
+      - equal:
+          path: spec.storage.storageClass
+          value: synology-nas-csi-iscsi-retain
+
+  - it: does not render CNPG Cluster when disabled
+    set:
+      cnpgDatabase:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

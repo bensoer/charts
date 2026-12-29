@@ -1,0 +1,68 @@
+suite: traefik and cert-manager tests
+templates:
+  - certificate.yaml
+  - middleware.yaml
+  - ingressroute.yaml
+release:
+  name: dawarich
+  namespace: dawarich
+tests:
+  - it: renders Certificate, Middleware, and IngressRoute by default
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: certificate.yaml
+      - isKind:
+          of: Certificate
+        template: certificate.yaml
+      - equal:
+          path: spec.secretName
+          value: dawarich-cert
+        template: certificate.yaml
+      - equal:
+          path: spec.issuerRef
+          value:
+            kind: ClusterIssuer
+            name: letsencrypt-prod-cluster-issuer
+        template: certificate.yaml
+      - hasDocuments:
+          count: 1
+        template: middleware.yaml
+      - isKind:
+          of: Middleware
+        template: middleware.yaml
+      - equal:
+          path: spec.headers.contentTypeNosniff
+          value: true
+        template: middleware.yaml
+      - hasDocuments:
+          count: 1
+        template: ingressroute.yaml
+      - isKind:
+          of: IngressRoute
+        template: ingressroute.yaml
+      - equal:
+          path: spec.routes[0].match
+          value: Host(`dawarich.intra.soernet.ca`) && PathPrefix(`/`)
+        template: ingressroute.yaml
+      - equal:
+          path: spec.routes[0].services[0].name
+          value: dawarich
+        template: ingressroute.yaml
+      - equal:
+          path: spec.routes[0].services[0].port
+          value: 3000
+        template: ingressroute.yaml
+      - equal:
+          path: spec.tls.secretName
+          value: dawarich-cert
+        template: ingressroute.yaml
+
+  - it: skips all Traefik and CertManager resources when disabled
+    set:
+      traefik:
+        ingressRoute:
+          enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

@@ -1,0 +1,6 @@
+dependencies:
+- name: dawarich
+  repository: https://charts.cogitri.dev
+  version: 2.11.0
+digest: sha256:8c3d1d34e29bf46a807e2478b7c6dddfac7b6acf601b143b3235ef9999ac4f20
+generated: "2026-12-28T19:14:12.177905494-07:00"

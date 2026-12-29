@@ -1,0 +1,24 @@
+apiVersion: v2
+name: dawarich
+description: A Helm chart wrapping Dawarich (self-hosted alternative to Google Location History) with CNPG Postgres (PostGIS), ESO/SSM secrets, Traefik IngressRoute, CertManager TLS, NetworkPolicies, and validation
+type: application
+version: 0.1.0
+appVersion: "1.26.5"
+home: https://dawarich.app/
+sources:
+  - https://github.com/Freika/dawarich
+  - https://github.com/Cogitri/charts/tree/master/charts/dawarich
+keywords:
+  - dawarich
+  - location-history
+  - self-hosted
+  - postgres
+  - postgis
+  - cnpg
+  - traefik
+
+dependencies:
+  - name: dawarich
+    version: "2.11.0"
+    repository: "https://charts.cogitri.dev"
+    alias: dawarich

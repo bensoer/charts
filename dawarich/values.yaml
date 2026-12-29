@@ -1,0 +1,320 @@
+# Wrapper chart for Dawarich (https://dawarich.app/docs/self-hosting/introduction/)
+#
+# Extends the upstream Cogitri Dawarich chart (https://charts.cogitri.dev) and
+# integrates it with the homelab stack:
+#   - Traefik IngressRoute + Security Headers Middleware (upstream ingress disabled)
+#   - Cert-Manager Certificate (letsencrypt-prod-cluster-issuer)
+#   - CNPG PostgreSQL Cluster with PostGIS (upstream postgres disabled)
+#   - Built-in Redis-HA subchart with ESO-synced auth secret
+#   - AWS SSM Parameter Store secrets via External Secrets Operator (ESO)
+#   - Non-sensitive configuration in ConfigMaps only; zero secrets in values.yaml
+#   - NetworkPolicies for web, sidekiq, redis, and CNPG postgres
+#   - Helm-time validation (_validation.tpl + values.schema.json)
+#   - Hardened container/pod security contexts and production Rails defaults
+
+nameOverride: ""
+fullnameOverride: ""
+
+dawarich:
+  # Pin resource names so Traefik IngressRoute, CNPG, and NetworkPolicies target
+  # predictable service/pod names.
+  fullnameOverride: dawarich
+
+  image:
+    repository: docker.io/freikin/dawarich
+    pullPolicy: IfNotPresent
+    tag: "1.26.5"
+
+  serviceAccount:
+    create: true
+    automount: false
+    annotations: {}
+    name: ""
+
+  # Hardened pod/container security contexts (non-root UID/GID 1000)
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+
+  # SECRET_KEY_BASE must come from an ExternalSecret (never inline in values.yaml)
+  keyBase:
+    existingSecret: dawarich-key-base
+    value: ""
+
+  # Extra sensitive env vars (OTP encryption keys, SMTP, OIDC, Geocoding keys)
+  # synced from AWS SSM Parameter Store into dawarich-credentials
+  existingEnvSecret: dawarich-credentials
+
+  # Non-sensitive configuration rendered into the dawarich-config ConfigMap.
+  # All values MUST be strings. Never place secrets here.
+  env:
+    railsEnv: "production"
+    applicationProtocol: "https"
+    domain: "dawarich.intra.soernet.ca"
+    timeZone: "America/Vancouver"
+    distanceUnit: "km"
+    minMinutesSpentInCity: "60"
+    backgroundProcessingConcurrency: "10"
+    railsLogToStdout: "true"
+    prometheusExporterEnabled: "false"
+    prometheusExporterHost: "0.0.0.0"
+    prometheusExporterPort: "9394"
+    allowEmailPasswordRegistration: "false"
+    # Force SSO-only login via AWS Cognito OIDC (hides email/password sign-in form)
+    allowEmailPasswordLogin: "false"
+    # AWS Cognito OIDC configuration (non-sensitive; client_id/secret come from ESO)
+    oidcIssuer: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
+    oidcRedirectUri: "https://dawarich.intra.soernet.ca/users/auth/openid_connect/callback"
+    oidcProviderName: "Cognito"
+    oidcAutoRegister: "true"
+    oidcPkceEnabled: "true"
+    # SendGrid SMTP configuration (non-sensitive; username/password come from ESO)
+    smtpServer: "smtp.sendgrid.net"
+    smtpPort: "587"
+    smtpDomain: \"projectterris.com\"
+    smtpFrom: "support@projectterris.com"
+    smtpAuthentication: "plain"
+    smtpStarttls: "true"
+    photonApiHost: ""
+    photonApiUseHttps: ""
+
+  photonApiKey:
+    existingSecret: null
+    existingSecretKeyName: "key"
+    value: ""
+
+  geoapifyApiKey:
+    existingSecret: null
+    existingSecretKeyName: "key"
+    value: ""
+
+  oidc:
+    enabled: false
+    providerName: "OpenID Connect"
+    clientId:
+      existingSecret: null
+      existingSecretKeyName: "clientId"
+      value: ""
+    clientSecret:
+      existingSecret: null
+      existingSecretKeyName: "clientSecret"
+      value: ""
+    issuer: ""
+    redirectUri: ""
+    autoRegister: false
+    allowEmailPasswordRegistration: false
+
+  dawarich:
+    replicaCount: 1
+    hosts:
+      - "dawarich.intra.soernet.ca"
+    resources:
+      requests:
+        cpu: 250m
+        memory: 512Mi
+      limits:
+        memory: 1536Mi
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+
+  sidekiq:
+    replicaCount: 1
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+      limits:
+        memory: 1536Mi
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}
+
+  persistence:
+    public:
+      enabled: true
+      existingClaim: ""
+      accessMode: "ReadWriteOnce"
+      storageClass: "synology-nas-csi-iscsi-retain"
+      size: 2Gi
+    watched:
+      enabled: true
+      existingClaim: ""
+      accessMode: "ReadWriteOnce"
+      storageClass: "synology-nas-csi-iscsi-retain"
+      size: 5Gi
+    storage:
+      enabled: true
+      existingClaim: ""
+      accessMode: "ReadWriteOnce"
+      storageClass: "synology-nas-csi-iscsi-retain"
+      size: 5Gi
+
+  # External CNPG PostgreSQL (PostGIS) — do not store passwords here
+  postgresql:
+    enabled: false
+    host: "dawarich-cluster-rw"
+    port: 5432
+    auth:
+      database: dawarich
+      username: dawarich
+      password: ""
+      postgresPassword: ""
+      existingSecret: dawarich-cluster-app
+
+  # Built-in Redis-HA subchart, using ESO-synced dawarich-redis secret
+  redis:
+    enabled: true
+    host: "{{ $.Release.Name }}-redis"
+    port: 6379
+    auth: true
+    existingSecret: dawarich-redis
+    authKey: redis-password
+    redisPassword: ""
+    replicas: 1
+    sentinel:
+      quorum: 1
+    redis:
+      config:
+        min-replicas-to-write: "0"
+    persistentVolume:
+      enabled: true
+      storageClass: "synology-nas-csi-iscsi-retain"
+      size: 2Gi
+    haproxy:
+      enabled: false
+    exporter:
+      enabled: false
+    hardAntiAffinity: false
+
+  service:
+    type: ClusterIP
+    port: 3000
+
+  # Disable upstream Kubernetes Ingress; Traefik IngressRoute is used instead
+  ingress:
+    enabled: false
+
+# CNPG PostgreSQL Cluster with PostGIS extension
+cnpgDatabase:
+  enabled: true
+  clusterName: ""
+  instances: 1
+  enableSuperuserAccess: false
+  imageName: ghcr.io/cloudnative-pg/postgis:17-3-standard-trixie
+  database: dawarich
+  owner: dawarich
+  size: 10Gi
+  storageClass: synology-nas-csi-iscsi-retain
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# Traefik IngressRoute & Cert-Manager Certificate
+traefik:
+  ingressRoute:
+    enabled: true
+    domain: dawarich.intra.soernet.ca
+    entryPoints:
+      - websecure
+    issuer: letsencrypt-prod-cluster-issuer
+    issuerKind: ClusterIssuer
+    tls:
+      enabled: true
+      createCertificate: true
+      secretName: ""
+    securityHeaders:
+      enabled: true
+      stsSeconds: 31536000
+      stsIncludeSubdomains: true
+      stsPreload: false
+      contentTypeNosniff: true
+      frameDeny: true
+      referrerPolicy: "strict-origin-when-cross-origin"
+    observability:
+      accessLogs: true
+      metrics: true
+      tracing: true
+
+# ESO ExternalSecret for SECRET_KEY_BASE (key: value)
+keyBaseSecret:
+  existingSecret: ""
+  eso:
+    enabled: true
+    refreshPolicy: OnChange
+    deletionPolicy: Retain
+    secretStore:
+      name: aws-use1-parameter-store-cluster-secret-store
+      kind: ClusterSecretStore
+    remoteRefKey: /k3s-homelab/dawarich/secret_key_base
+
+# ESO ExternalSecret for Redis password (key: redis-password)
+redisSecret:
+  existingSecret: ""
+  eso:
+    enabled: true
+    refreshPolicy: OnChange
+    deletionPolicy: Retain
+    secretStore:
+      name: aws-use1-parameter-store-cluster-secret-store
+      kind: ClusterSecretStore
+    remoteRefKey: /k3s-homelab/dawarich/redis_password
+
+# ESO ExternalSecret for additional sensitive env vars (OTP encryption keys, etc.)
+credentialsSecret:
+  existingSecret: ""
+  eso:
+    enabled: true
+    refreshPolicy: OnChange
+    deletionPolicy: Retain
+    secretStore:
+      name: aws-use1-parameter-store-cluster-secret-store
+      kind: ClusterSecretStore
+    data:
+      OTP_ENCRYPTION_PRIMARY_KEY: /k3s-homelab/dawarich/otp_encryption_primary_key
+      OTP_ENCRYPTION_DETERMINISTIC_KEY: /k3s-homelab/dawarich/otp_encryption_deterministic_key
+      OTP_ENCRYPTION_KEY_DERIVATION_SALT: /k3s-homelab/dawarich/otp_encryption_key_derivation_salt
+      SMTP_USERNAME: /k3s-homelab/dawarich/smtp/username
+      SMTP_PASSWORD: /k3s-homelab/dawarich/smtp/password
+      OIDC_CLIENT_ID: /k3s-homelab/dawarich/oauth/client_id
+      OIDC_CLIENT_SECRET: /k3s-homelab/dawarich/oauth/client_secret
+
+# NetworkPolicies for web, sidekiq, redis, and CNPG postgres
+networkPolicy:
+  enabled: true
+  allowInternetEgress: true
+  traefikNamespaceSelector:
+    kubernetes.io/metadata.name: traefik
+  traefikPodSelector:
+    app.kubernetes.io/name: traefik
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  cnpgOperatorNamespaceSelector:
+    kubernetes.io/metadata.name: cnpg-operator
+  extraEgress: []
+
+# Helm test pod configuration
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: "8.12.1"
+    pullPolicy: IfNotPresent
+
+# Chart-time validation controls
+validation:
+  validateSsmPaths: true
+  allowLatestTag: false

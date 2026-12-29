@@ -1,0 +1,36 @@
+suite: helm test pod tests
+templates:
+  - tests/test-e2e.yaml
+release:
+  name: dawarich
+  namespace: dawarich
+tests:
+  - it: renders hardened helm test pod with test hook annotations
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Pod
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: test
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - matchRegex:
+          path: spec.containers[0].command[3]
+          pattern: "/api/v1/health"
+
+  - it: skips helm test pod when tests.enabled is false
+    set:
+      tests:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
