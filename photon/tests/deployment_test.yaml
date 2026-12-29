@@ -41,6 +41,18 @@ tests:
           path: spec.template.spec.containers[0].readinessProbe.httpGet.path
           value: /api?q=test
         template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests
+          value:
+            cpu: "2"
+            memory: 4Gi
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits
+          value:
+            cpu: "2"
+            memory: 4Gi
+        template: deployment.yaml
       - hasDocuments:
           count: 1
         template: pvc.yaml
