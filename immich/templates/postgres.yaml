@@ -1,0 +1,62 @@
+{{- if .Values.cnpgDatabase.enabled }}
+{{- $clusterName := include "immich-wrapper.cnpgClusterName" . -}}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $clusterName }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "immich-wrapper.labels" . | nindent 4 }}
+spec:
+  instances: {{ .Values.cnpgDatabase.instances }}
+  enableSuperuserAccess: {{ .Values.cnpgDatabase.enableSuperuserAccess }}
+  {{- if .Values.cnpgDatabase.imageName }}
+  imageName: {{ .Values.cnpgDatabase.imageName }}
+  {{- end }}
+
+  postgresql:
+    shared_preload_libraries:
+      - "vchord.so"
+    extensions:
+      - name: vchord
+        image:
+          reference: {{ .Values.cnpgDatabase.vchordImage }}
+
+  bootstrap:
+    initdb:
+      database: {{ .Values.cnpgDatabase.database }}
+      owner: {{ .Values.cnpgDatabase.owner }}
+
+  {{- with .Values.cnpgDatabase.resources }}
+  resources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  storage:
+    size: {{ .Values.cnpgDatabase.size }}
+    {{- if .Values.cnpgDatabase.storageClass }}
+    storageClass: {{ .Values.cnpgDatabase.storageClass }}
+    {{- end }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ $clusterName }}-db
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "immich-wrapper.labels" . | nindent 4 }}
+spec:
+  name: {{ .Values.cnpgDatabase.database }}
+  owner: {{ .Values.cnpgDatabase.owner }}
+  cluster:
+    name: {{ $clusterName }}
+  extensions:
+    - name: vector
+      ensure: present
+    - name: vchord
+      ensure: present
+    - name: cube
+      ensure: present
+    - name: earthdistance
+      ensure: present
+{{- end }}

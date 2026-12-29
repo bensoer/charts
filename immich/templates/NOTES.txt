@@ -1,0 +1,24 @@
+Immich has been deployed!
+
+1. Application URL:
+{{- if .Values.traefik.ingressRoute.enabled }}
+   https://{{ .Values.traefik.ingressRoute.domain }}
+{{- else }}
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "immich-wrapper.serverServiceName" . }} 2283:2283
+{{- end }}
+
+2. Storage:
+{{- if .Values.libraryPersistence.enabled }}
+   - Photo/Video Library PVC: {{ include "immich-wrapper.libraryPvcName" . }} ({{ .Values.libraryPersistence.storageClass }}, {{ .Values.libraryPersistence.size }})
+{{- end }}
+   - CNPG PostgreSQL (VectorChord): {{ include "immich-wrapper.cnpgClusterName" . }} ({{ .Values.cnpgDatabase.storageClass }}, {{ .Values.cnpgDatabase.size }})
+   - Valkey & ML Cache: synology-nas-csi-iscsi-retain
+
+3. Secrets (ESO / AWS SSM Parameter Store):
+{{- if .Values.credentialsSecret.eso.enabled }}
+   ExternalSecret: {{ include "immich-wrapper.credentialsSecretName" . }}
+   Ensure real values are populated in AWS SSM Parameter Store (e.g., replace /k3s-homelab/immich/smtp/password placeholder with your SendGrid API key).
+{{- end }}
+
+4. Run end-to-end verification tests:
+   helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
