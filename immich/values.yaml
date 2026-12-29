@@ -74,8 +74,8 @@ immich:
           from: "support@projectterris.com"
           transport:
             host: "smtp.sendgrid.net"
-            port: 587
-            secure: false
+            port: 465
+            secure: true
             ignoreCert: false
             username: "apikey"
       storageTemplate:
