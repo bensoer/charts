@@ -56,6 +56,9 @@
 {{- if .Values.config.ai.adminBaseUrlAllowlist }}
 {{- $_ := set $defaults "ADMIN_AI_BASE_URL_ALLOWLIST" (join "," .Values.config.ai.adminBaseUrlAllowlist) -}}
 {{- end }}
+{{- if and .Values.config.dawarich .Values.config.dawarich.privateOrigins }}
+{{- $_ := set $defaults "DAWARICH_PRIVATE_ORIGINS" (join "," .Values.config.dawarich.privateOrigins) -}}
+{{- end }}
 {{- $merged := merge (deepCopy .Values.configMap.data) $defaults -}}
 apiVersion: v1
 kind: ConfigMap
