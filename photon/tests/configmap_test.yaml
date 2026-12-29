@@ -28,7 +28,7 @@ tests:
           value: "INFO"
       - equal:
           path: data.JAVA_PARAMS
-          value: "-Xmx4g -XX:ActiveProcessorCount=2"
+          value: "-Xmx3g -XX:ActiveProcessorCount=2"
 
   - it: skips ConfigMap when configMap.existingName is set
     set:
