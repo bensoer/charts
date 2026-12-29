@@ -1,0 +1,36 @@
+{{- if .Values.cnpgDatabase.enabled }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "nominatim.cnpgClusterName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nominatim.labels" . | nindent 4 }}
+spec:
+  instances: {{ .Values.cnpgDatabase.instances }}
+  enableSuperuserAccess: {{ .Values.cnpgDatabase.enableSuperuserAccess }}
+  {{- if .Values.cnpgDatabase.imageName }}
+  imageName: {{ .Values.cnpgDatabase.imageName }}
+  {{- end }}
+
+  bootstrap:
+    initdb:
+      database: {{ .Values.cnpgDatabase.database }}
+      owner: {{ .Values.cnpgDatabase.owner }}
+      postInitApplicationSQL:
+        - CREATE EXTENSION IF NOT EXISTS postgis;
+        - CREATE EXTENSION IF NOT EXISTS hstore;
+        - {{ printf "ALTER ROLE %s SUPERUSER;" .Values.cnpgDatabase.owner | quote }}
+        - CREATE ROLE "www-data" NOSUPERUSER NOCREATEDB NOCREATEROLE LOGIN;
+
+  {{- with .Values.cnpgDatabase.resources }}
+  resources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  storage:
+    size: {{ .Values.cnpgDatabase.size }}
+    {{- if .Values.cnpgDatabase.storageClass }}
+    storageClass: {{ .Values.cnpgDatabase.storageClass }}
+    {{- end }}
+{{- end }}
