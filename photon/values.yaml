@@ -120,8 +120,9 @@ networkPolicy:
   allowIndexDownloadEgress: true
   dnsNamespaceSelector:
     kubernetes.io/metadata.name: kube-system
-  # Namespaces allowed to query Photon directly in-cluster (e.g. ["dawarich"])
-  allowedClientNamespaces: []
+  # Namespaces allowed to query Photon directly in-cluster
+  allowedClientNamespaces:
+    - dawarich
   # Additional custom NetworkPolicy ingress rules (e.g. podSelector/ipBlock)
   extraIngress: []
   extraEgress: []
