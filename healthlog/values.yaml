@@ -179,6 +179,11 @@ config:
     # Comma-joined bare hostnames allowed for the Admin > Coach shared AI base URL.
     adminBaseUrlAllowlist:
       - openrouter.ai
+  # Dawarich location history integration (optional).
+  # Comma-joined exact origins (scheme://host[:port]) on a private network that HealthLog may reach.
+  dawarich:
+    privateOrigins:
+      - https://dawarich.intra.soernet.ca
 
 configMap:
   # Name of a pre-existing ConfigMap containing all non-sensitive HealthLog env vars.

@@ -96,6 +96,9 @@ tests:
           path: data.ADMIN_AI_BASE_URL_ALLOWLIST
           value: "openrouter.ai"
       - equal:
+          path: data.DAWARICH_PRIVATE_ORIGINS
+          value: "https://dawarich.intra.soernet.ca"
+      - equal:
           path: data.GEOLITE2_DIR
           value: "/opt/geolite2"
 
@@ -239,3 +242,24 @@ tests:
           path: data.BACKUP_S3_ENDPOINT
       - isNull:
           path: data.BACKUP_S3_BUCKET
+
+  - it: joins multiple config.dawarich.privateOrigins with commas
+    set:
+      config:
+        dawarich:
+          privateOrigins:
+            - https://dawarich.intra.soernet.ca
+            - http://dawarich.lan:3000
+    asserts:
+      - equal:
+          path: data.DAWARICH_PRIVATE_ORIGINS
+          value: "https://dawarich.intra.soernet.ca,http://dawarich.lan:3000"
+
+  - it: omits DAWARICH_PRIVATE_ORIGINS when config.dawarich.privateOrigins is empty
+    set:
+      config:
+        dawarich:
+          privateOrigins: []
+    asserts:
+      - isNull:
+          path: data.DAWARICH_PRIVATE_ORIGINS
