@@ -88,6 +88,18 @@ spec:
         - protocol: TCP
           port: 443
     {{- end }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.traefikNamespaceSelector | nindent 14 }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.traefikPodSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 8443
+        - protocol: TCP
+          port: 443
     {{- if .Values.dawarich.env.smtpPort }}
     - ports:
         - protocol: TCP
@@ -163,6 +175,18 @@ spec:
         - protocol: TCP
           port: 443
     {{- end }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.traefikNamespaceSelector | nindent 14 }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.traefikPodSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 8443
+        - protocol: TCP
+          port: 443
     {{- if .Values.dawarich.env.smtpPort }}
     - ports:
         - protocol: TCP
