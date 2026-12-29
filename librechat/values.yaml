@@ -285,8 +285,9 @@ librechat:
         # URI (Settings -> Integrations -> MCP Configuration -> OAuth 2.1
         # Clients); a localhost/editor preset will be rejected:
         #   https://librechat.intra.soernet.ca/api/mcp/trek/oauth/callback
-        # Scope is omitted so TREK uses the scopes already allowed on that
-        # client. Token endpoint auth is client_secret_post (TREK discovery).
+        # TREK requires at least one explicit scope in /oauth/consent; match
+        # the scopes enabled on the librechat OAuth 2.1 client in TREK.
+        # Token endpoint auth is client_secret_post (TREK discovery).
         trek:
           type: streamable-http
           url: https://trek.intra.soernet.ca/mcp
@@ -301,6 +302,7 @@ librechat:
             client_id: '${MCP_TREK_CLIENT_ID}'
             client_secret: '${MCP_TREK_CLIENT_SECRET}'
             redirect_uri: https://librechat.intra.soernet.ca/api/mcp/trek/oauth/callback
+            scope: 'trips:read trips:write trips:delete trips:share places:read places:write collections:read collections:write atlas:read atlas:write packing:read packing:write todos:read todos:write budget:read budget:write reservations:read reservations:write collab:read collab:write notifications:read notifications:write vacay:read vacay:write geo:read weather:read journey:read journey:write journey:share files:read files:write files:content settings:read settings:write plugins:use'
             token_exchange_method: default_post
             token_endpoint_auth_methods_supported:
               - client_secret_post
