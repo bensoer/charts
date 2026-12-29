@@ -138,7 +138,14 @@ dawarich:
         memory: 1536Mi
     nodeSelector: {}
     tolerations: []
-    affinity: {}
+    # Co-locate sidekiq with the web pod so ReadWriteOnce PVCs can attach on the same node
+    affinity:
+      podAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: dawarich
+            topologyKey: kubernetes.io/hostname
 
   persistence:
     public:
