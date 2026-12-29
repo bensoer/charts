@@ -1,0 +1,17 @@
+{{- if and .Values.traefik.ingressRoute.enabled .Values.traefik.ingressRoute.tls.enabled .Values.traefik.ingressRoute.tls.createCertificate }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "photon.tlsSecretName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "photon.labels" . | nindent 4 }}
+spec:
+  commonName: {{ .Values.traefik.ingressRoute.domain }}
+  secretName: {{ include "photon.tlsSecretName" . }}
+  dnsNames:
+    - {{ .Values.traefik.ingressRoute.domain }}
+  issuerRef:
+    kind: {{ .Values.traefik.ingressRoute.issuerKind }}
+    name: {{ .Values.traefik.ingressRoute.issuer }}
+{{- end }}

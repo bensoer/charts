@@ -1,0 +1,17 @@
+Photon Geocoding API has been deployed!
+
+1. Application URL:
+{{- if .Values.traefik.ingressRoute.enabled }}
+  https://{{ .Values.traefik.ingressRoute.domain }}
+{{- else }}
+  http://{{ include "photon.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}
+{{- end }}
+
+2. Use with Dawarich:
+  - In-cluster: PHOTON_API_HOST={{ include "photon.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}, PHOTON_API_USE_HTTPS=false
+{{- if .Values.traefik.ingressRoute.enabled }}
+  - Via Traefik: PHOTON_API_HOST={{ .Values.traefik.ingressRoute.domain }}, PHOTON_API_USE_HTTPS=true
+{{- end }}
+
+3. Run end-to-end verification:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

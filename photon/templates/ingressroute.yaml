@@ -1,0 +1,38 @@
+{{- if .Values.traefik.ingressRoute.enabled }}
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "photon.fullname" . }}-ingress-route
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "photon.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    {{- toYaml .Values.traefik.ingressRoute.entryPoints | nindent 4 }}
+  routes:
+    - kind: Rule
+      match: Host(`{{ .Values.traefik.ingressRoute.domain }}`) && PathPrefix(`/`)
+      observability:
+        accessLogs: {{ .Values.traefik.ingressRoute.observability.accessLogs }}
+        metrics: {{ .Values.traefik.ingressRoute.observability.metrics }}
+        tracing: {{ .Values.traefik.ingressRoute.observability.tracing }}
+      priority: 10
+      {{- if .Values.traefik.ingressRoute.securityHeaders.enabled }}
+      middlewares:
+        - name: {{ include "photon.middlewareName" . }}
+          namespace: {{ .Release.Namespace }}
+      {{- end }}
+      services:
+        - name: {{ include "photon.fullname" . }}
+          namespace: {{ .Release.Namespace }}
+          passHostHeader: true
+          port: {{ .Values.service.port }}
+          responseForwarding:
+            flushInterval: 1ms
+          scheme: http
+          weight: 10
+  {{- if .Values.traefik.ingressRoute.tls.enabled }}
+  tls:
+    secretName: {{ include "photon.tlsSecretName" . }}
+  {{- end }}
+{{- end }}
