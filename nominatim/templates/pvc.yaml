@@ -1,0 +1,18 @@
+{{- if and .Values.workspace.persistence.enabled (not .Values.workspace.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "nominatim.workspacePvcName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nominatim.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    - {{ .Values.workspace.persistence.accessMode }}
+  {{- if .Values.workspace.persistence.storageClass }}
+  storageClassName: {{ .Values.workspace.persistence.storageClass }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.workspace.persistence.size }}
+{{- end }}

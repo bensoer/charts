@@ -1,0 +1,34 @@
+suite: configmap tests
+templates:
+  - configmap.yaml
+release:
+  name: nominatim
+  namespace: nominatim
+tests:
+  - it: renders ConfigMap with default non-sensitive Nominatim settings
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ConfigMap
+      - equal:
+          path: metadata.name
+          value: nominatim-config
+      - equal:
+          path: data.PBF_URL
+          value: "https://download.geofabrik.de/north-america/canada-latest.osm.pbf"
+      - equal:
+          path: data.IMPORT_STYLE
+          value: "full"
+      - equal:
+          path: data.NOMINATIM_TOKENIZER
+          value: "icu"
+
+  - it: skips ConfigMap when configMap.existingName is set
+    set:
+      configMap:
+        existingName: custom-nominatim-config
+        data: {}
+    asserts:
+      - hasDocuments:
+          count: 0

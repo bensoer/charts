@@ -1,0 +1,60 @@
+suite: deployment, service, and serviceaccount tests
+templates:
+  - deployment.yaml
+  - service.yaml
+  - serviceaccount.yaml
+release:
+  name: nominatim
+  namespace: nominatim
+tests:
+  - it: renders hardened Deployment, Service, and ServiceAccount wired to CNPG
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: deployment.yaml
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext.runAsNonRoot
+          value: true
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.securityContext.runAsUser
+          value: 1000
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.memory
+          value: 2Gi
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 2Gi
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /status
+        template: deployment.yaml
+      - hasDocuments:
+          count: 1
+        template: service.yaml
+      - equal:
+          path: spec.ports[0].port
+          value: 8080
+        template: service.yaml
+      - hasDocuments:
+          count: 1
+        template: serviceaccount.yaml
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+        template: serviceaccount.yaml

@@ -1,0 +1,11 @@
+Nominatim Geocoding API has been deployed (cluster-internal)!
+
+1. Service Endpoint:
+  http://{{ include "nominatim.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}
+
+2. Use with Dawarich & TREK:
+  - Dawarich: NOMINATIM_API_HOST={{ include "nominatim.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}, NOMINATIM_API_USE_HTTPS=false
+  - TREK: NOMINATIM_URL=http://{{ include "nominatim.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}
+
+3. Run end-to-end verification:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

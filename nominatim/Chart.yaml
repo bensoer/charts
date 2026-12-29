@@ -1,0 +1,18 @@
+apiVersion: v2
+name: nominatim
+description: A Helm chart for self-hosted OpenStreetMap Nominatim geocoder (mediagis/nominatim) backed by CloudNativePG (PostGIS) with ConfigMap/ESO separation, NetworkPolicies, and validation
+type: application
+version: 0.1.0
+appVersion: "5.3"
+home: https://nominatim.org/
+sources:
+  - https://github.com/osm-search/Nominatim
+  - https://github.com/mediagis/nominatim-docker
+keywords:
+  - nominatim
+  - geocoding
+  - reverse-geocoding
+  - openstreetmap
+  - postgres
+  - postgis
+  - cnpg

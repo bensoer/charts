@@ -1,0 +1,186 @@
+{{- include "nominatim.validate" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "nominatim.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nominatim.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "nominatim.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- if not .Values.configMap.existingName }}
+        checksum/config: {{ toYaml .Values.configMap.data | sha256sum }}
+        {{- end }}
+      labels:
+        {{- include "nominatim.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "nominatim.serviceAccountName" . }}
+      automountServiceAccountToken: {{ .Values.serviceAccount.automount }}
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: nominatim
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.port }}
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ include "nominatim.configMapName" . }}
+            {{- if or .Values.secrets.eso.enabled .Values.secrets.existingSecret }}
+            - secretRef:
+                name: {{ include "nominatim.secretName" . }}
+            {{- end }}
+          {{- if .Values.cnpgDatabase.enabled }}
+          env:
+            - name: PGHOST
+              value: "{{ include "nominatim.cnpgClusterName" . }}-rw"
+            - name: PGPORT
+              value: "5432"
+            - name: PGDATABASE
+              value: {{ .Values.cnpgDatabase.database | quote }}
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef:
+                  name: "{{ include "nominatim.cnpgClusterName" . }}-app"
+                  key: username
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: "{{ include "nominatim.cnpgClusterName" . }}-app"
+                  key: password
+          {{- end }}
+          command:
+            - /bin/bash
+            - -eu
+            - -c
+            - |
+              export HOME=/tmp
+              export PYTHONUNBUFFERED=1
+              export PROJECT_DIR=/nominatim
+
+              if [ -z "${NOMINATIM_DATABASE_DSN:-}" ]; then
+                export NOMINATIM_DATABASE_DSN="pgsql:dbname=${PGDATABASE};host=${PGHOST};port=${PGPORT};user=${PGUSER};password=${PGPASSWORD}"
+              fi
+
+              cat > "${PROJECT_DIR}/.env" <<EOF
+              NOMINATIM_TOKENIZER=${NOMINATIM_TOKENIZER:-icu}
+              NOMINATIM_IMPORT_STYLE=${IMPORT_STYLE:-full}
+              NOMINATIM_FLATNODE_FILE=
+              EOF
+
+              echo "Waiting for PostgreSQL..."
+              until pg_isready -h "${PGHOST}" -p "${PGPORT}" -U "${PGUSER}" -d "${PGDATABASE}" >/dev/null 2>&1; do
+                sleep 2
+              done
+
+              cd "${PROJECT_DIR}"
+              HAS_PLACEX=$(psql -tAc "SELECT to_regclass('public.placex')" 2>/dev/null | tr -d '[:space:]' || true)
+              if [ -z "${HAS_PLACEX}" ]; then
+                echo "Preparing database roles and ${PGDATABASE} for Nominatim import..."
+                psql -d postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname='www-data'" | grep -q 1 && psql -d postgres -c 'ALTER ROLE "www-data" WITH LOGIN;' || psql -d postgres -c 'CREATE ROLE "www-data" NOSUPERUSER NOCREATEDB NOCREATEROLE LOGIN;'
+                psql -d postgres -c "DROP DATABASE IF EXISTS \"${PGDATABASE}\";"
+
+                echo "Downloading OSM extract from ${PBF_URL}..."
+                curl -fL -A "${USER_AGENT:-mediagis/nominatim-docker:5.3}" "${PBF_URL}" -o "${PROJECT_DIR}/data.osm.pbf"
+
+                IMPORT_ARGS=(import --osm-file "${PROJECT_DIR}/data.osm.pbf" --threads "${THREADS:-2}")
+                if [ "${REVERSE_ONLY:-false}" = "true" ]; then
+                  IMPORT_ARGS+=(--reverse-only)
+                fi
+
+                echo "Running Nominatim import..."
+                nominatim "${IMPORT_ARGS[@]}"
+                nominatim index --threads "${THREADS:-2}"
+                nominatim admin --check-database
+                rm -f "${PROJECT_DIR}/data.osm.pbf"
+              fi
+
+              nominatim refresh --website --functions
+
+              if [ "${WARMUP_ON_STARTUP:-false}" = "true" ]; then
+                if [ "${REVERSE_ONLY:-false}" = "true" ]; then
+                  nominatim admin --warm --reverse >/dev/null
+                else
+                  nominatim admin --warm >/dev/null
+                fi
+              fi
+
+              echo "Starting Gunicorn on :{{ .Values.service.port }}..."
+              exec gunicorn \
+                --bind 0.0.0.0:{{ .Values.service.port }} \
+                --workers "${GUNICORN_WORKERS:-2}" \
+                --worker-class uvicorn.workers.UvicornWorker \
+                nominatim_api.server.falcon.server:run_wsgi
+          {{- if .Values.startupProbe.enabled }}
+          startupProbe:
+            httpGet:
+              path: /status
+              port: http
+            initialDelaySeconds: {{ .Values.startupProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.startupProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.startupProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.startupProbe.failureThreshold }}
+          {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: {{ .Values.livenessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.livenessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.livenessProbe.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: http
+            periodSeconds: {{ .Values.readinessProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.readinessProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: workspace
+              mountPath: /nominatim
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: workspace
+          {{- if .Values.workspace.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "nominatim.workspacePvcName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

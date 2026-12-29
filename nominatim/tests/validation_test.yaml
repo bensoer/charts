@@ -1,0 +1,68 @@
+suite: chart validation tests
+templates:
+  - deployment.yaml
+release:
+  name: nominatim
+  namespace: nominatim
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: fails when both secrets.existingSecret and secrets.eso.enabled are set
+    set:
+      secrets:
+        existingSecret: custom-secret
+        eso:
+          enabled: true
+          data:
+            EXTRA_TOKEN: /k3s-homelab/nominatim/token
+    asserts:
+      - failedTemplate:
+          errorPattern: "mutually exclusive"
+
+  - it: fails when SSM remoteRef key does not start with /
+    set:
+      secrets:
+        eso:
+          enabled: true
+          data:
+            EXTRA_TOKEN: k3s-homelab/nominatim/token
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects sensitive keys in configMap.data
+    set:
+      configMap:
+        data:
+          NOMINATIM_DATABASE_DSN: "pgsql:dbname=nominatim"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: fails when PBF_URL does not start with http:// or https://
+    set:
+      configMap:
+        data:
+          PBF_URL: "ftp://example.com/map.pbf"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with https:// or http://"
+
+  - it: fails when cnpgDatabase is disabled without NOMINATIM_DATABASE_DSN secret
+    set:
+      cnpgDatabase:
+        enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "NOMINATIM_DATABASE_DSN"
+
+  - it: fails when image tag is latest and allowLatestTag is false
+    set:
+      image:
+        tag: "latest"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Mutable image tag 'latest' is disallowed"

@@ -1,0 +1,13 @@
+{{- if not .Values.configMap.existingName }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "nominatim.configMapName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "nominatim.labels" . | nindent 4 }}
+data:
+  {{- range $key := keys .Values.configMap.data | sortAlpha }}
+  {{ $key }}: {{ index $.Values.configMap.data $key | quote }}
+  {{- end }}
+{{- end }}
