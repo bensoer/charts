@@ -1,0 +1,47 @@
+suite: cnpg postgres tests
+templates:
+  - postgres.yaml
+release:
+  name: nominatim
+  namespace: nominatim
+tests:
+  - it: renders CNPG Cluster with PostGIS image, postgis and hstore extensions
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Cluster
+      - isAPIVersion:
+          of: postgresql.cnpg.io/v1
+      - equal:
+          path: metadata.name
+          value: nominatim-cluster
+      - equal:
+          path: spec.imageName
+          value: ghcr.io/cloudnative-pg/postgis:17-3-standard-trixie
+      - equal:
+          path: spec.bootstrap.initdb.database
+          value: nominatim
+      - equal:
+          path: spec.bootstrap.initdb.owner
+          value: nominatim
+      - contains:
+          path: spec.bootstrap.initdb.postInitApplicationSQL
+          content: "CREATE EXTENSION IF NOT EXISTS postgis;"
+      - contains:
+          path: spec.bootstrap.initdb.postInitApplicationSQL
+          content: "CREATE EXTENSION IF NOT EXISTS hstore;"
+      - equal:
+          path: spec.resources.requests.memory
+          value: 2Gi
+      - equal:
+          path: spec.resources.limits.memory
+          value: 2Gi
+
+  - it: does not render CNPG Cluster when disabled
+    set:
+      cnpgDatabase:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

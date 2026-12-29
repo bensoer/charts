@@ -1,0 +1,84 @@
+{{- if .Values.tests.enabled }}
+{{- $rev := lower (default "false" (index .Values.configMap.data "REVERSE_ONLY")) -}}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "nominatim.fullname" . }}-e2e-test"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    helm.sh/chart: {{ include "nominatim.chart" . }}
+    app.kubernetes.io/name: {{ include "nominatim.name" . }}-test
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    {{- if .Chart.AppVersion }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    {{- end }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: helm-test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  serviceAccountName: {{ include "nominatim.serviceAccountName" . }}
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 100
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test-nominatim
+      image: "{{ .Values.tests.image.repository }}:{{ .Values.tests.image.tag }}"
+      imagePullPolicy: {{ .Values.tests.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      command:
+        - /bin/sh
+        - -eu
+        - -c
+        - |
+          BASE_URL="http://{{ include "nominatim.fullname" . }}:{{ .Values.service.port }}"
+
+          echo "1. Checking /status returns HTTP 200..."
+          STATUS=$(curl -sS --retry 5 --retry-delay 2 --retry-connrefused \
+            -o /tmp/status.txt -w '%{http_code}' --max-time 10 "${BASE_URL}/status")
+          cat /tmp/status.txt && echo ""
+          test "${STATUS}" = "200"
+
+          {{- if ne $rev "true" }}
+          echo "2. Checking /search returns HTTP 200 and JSON results..."
+          SEARCH_STATUS=$(curl -sS -o /tmp/search.json -w '%{http_code}' --max-time 10 \
+            "${BASE_URL}/search?q={{ .Values.tests.query }}&format=json")
+          cat /tmp/search.json && echo ""
+          test "${SEARCH_STATUS}" = "200"
+          grep -q '"place_id"' /tmp/search.json
+          {{- end }}
+
+          echo "3. Checking /reverse returns HTTP 200 and JSON result..."
+          REV_STATUS=$(curl -sS -o /tmp/reverse.json -w '%{http_code}' --max-time 10 \
+            "${BASE_URL}/reverse?lat={{ .Values.tests.lat }}&lon={{ .Values.tests.lon }}&format=json")
+          cat /tmp/reverse.json && echo ""
+          test "${REV_STATUS}" = "200"
+          grep -q '"place_id"' /tmp/reverse.json
+
+          echo "All Nominatim runtime checks passed!"
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 64Mi
+  volumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 16Mi
+{{- end }}

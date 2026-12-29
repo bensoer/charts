@@ -1,0 +1,44 @@
+suite: networkpolicy tests
+templates:
+  - networkpolicy.yaml
+release:
+  name: nominatim
+  namespace: nominatim
+tests:
+  - it: renders nominatim and CNPG NetworkPolicies allowing dawarich and trek namespaces
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: nominatim
+        documentIndex: 0
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: dawarich
+        documentIndex: 0
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: trek
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: nominatim-cluster
+        documentIndex: 1
+
+  - it: disables NetworkPolicies when networkPolicy.enabled is false
+    set:
+      networkPolicy:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
