@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "Immich Wrapper Helm Chart Values",
+  "type": "object",
+  "properties": {
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "libraryPersistence": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "name": { "type": "string" },
+        "storageClass": { "type": "string" },
+        "accessModes": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["ReadWriteOnce", "ReadOnlyMany", "ReadWriteMany"] }
+        },
+        "size": { "type": "string", "minLength": 1 }
+      }
+    },
+    "cnpgDatabase": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "clusterName": { "type": "string" },
+        "instances": { "type": "integer", "minimum": 1 },
+        "enableSuperuserAccess": { "type": "boolean" },
+        "imageName": { "type": "string", "minLength": 1 },
+        "vchordImage": { "type": "string", "minLength": 1 },
+        "database": { "type": "string", "minLength": 1 },
+        "owner": { "type": "string", "minLength": 1 },
+        "size": { "type": "string", "minLength": 1 },
+        "storageClass": { "type": "string" }
+      }
+    },
+    "traefik": {
+      "type": "object",
+      "properties": {
+        "ingressRoute": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "domain": { "type": "string" },
+            "entryPoints": { "type": "array", "items": { "type": "string" } },
+            "issuer": { "type": "string" },
+            "issuerKind": { "type": "string", "enum": ["Issuer", "ClusterIssuer"] },
+            "tls": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "createCertificate": { "type": "boolean" },
+                "secretName": { "type": "string" }
+              }
+            },
+            "securityHeaders": {
+              "type": "object",
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "stsSeconds": { "type": "integer", "minimum": 0 },
+                "stsIncludeSubdomains": { "type": "boolean" },
+                "stsPreload": { "type": "boolean" },
+                "contentTypeNosniff": { "type": "boolean" },
+                "frameDeny": { "type": "boolean" },
+                "referrerPolicy": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "credentialsSecret": {
+      "type": "object",
+      "properties": {
+        "existingSecret": { "type": "string" },
+        "eso": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "refreshPolicy": { "type": "string", "enum": ["OnChange", "Periodic", "CreatedOnce"] },
+            "deletionPolicy": { "type": "string", "enum": ["Retain", "Delete", "Merge"] },
+            "secretStore": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "kind": { "type": "string", "enum": ["SecretStore", "ClusterSecretStore"] }
+              }
+            },
+            "data": {
+              "type": "object",
+              "additionalProperties": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "allowInternetEgress": { "type": "boolean" }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": {
+          "type": "object",
+          "properties": {
+            "repository": { "type": "string", "minLength": 1 },
+            "tag": { "type": "string", "minLength": 1 },
+            "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
+          }
+        }
+      }
+    },
+    "validation": {
+      "type": "object",
+      "properties": {
+        "validateSsmPaths": { "type": "boolean" },
+        "allowLatestTag": { "type": "boolean" },
+        "enforceHardening": { "type": "boolean" }
+      }
+    }
+  }
+}

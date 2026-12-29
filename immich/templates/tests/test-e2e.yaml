@@ -1,0 +1,127 @@
+{{- if .Values.tests.enabled }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "immich-wrapper.fullname" . }}-e2e-test"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    helm.sh/chart: {{ include "immich-wrapper.chart" . }}
+    app.kubernetes.io/name: {{ include "immich-wrapper.name" . }}-test
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    {{- if .Chart.AppVersion }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    {{- end }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: helm-test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 100
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test-immich
+      image: "{{ .Values.tests.image.repository }}:{{ .Values.tests.image.tag }}"
+      imagePullPolicy: {{ .Values.tests.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      command:
+        - /bin/sh
+        - -eu
+        - -c
+        - |
+          SERVER_URL="http://{{ include "immich-wrapper.serverServiceName" . }}:2283"
+          ML_URL="http://{{ include "immich-wrapper.mlServiceName" . }}:3003"
+
+          echo "1. Checking Immich server /api/server/ping returns HTTP 200 and pong..."
+          PING_STATUS=$(curl -sS --retry 5 --retry-delay 2 --retry-connrefused \
+            -o /tmp/ping.json -w '%{http_code}' --max-time 10 "${SERVER_URL}/api/server/ping")
+          cat /tmp/ping.json && echo ""
+          test "${PING_STATUS}" = "200"
+          grep -q '"pong"' /tmp/ping.json
+
+          echo "2. Checking Immich server /api/server/version returns HTTP 200..."
+          VER_STATUS=$(curl -sS \
+            -o /tmp/version.json -w '%{http_code}' --max-time 10 "${SERVER_URL}/api/server/version")
+          cat /tmp/version.json && echo ""
+          test "${VER_STATUS}" = "200"
+          grep -q '"major"' /tmp/version.json
+
+          echo "3. Checking Immich server /api/server/config (OAuth button, externalDomain)..."
+          CFG_STATUS=$(curl -sS \
+            -o /tmp/config.json -w '%{http_code}' --max-time 10 "${SERVER_URL}/api/server/config")
+          cat /tmp/config.json && echo ""
+          test "${CFG_STATUS}" = "200"
+          {{- if .Values.immich.immich.configuration.oauth.buttonText }}
+          grep -q '{{ .Values.immich.immich.configuration.oauth.buttonText }}' /tmp/config.json
+          {{- end }}
+          {{- if .Values.immich.immich.configuration.server.externalDomain }}
+          grep -q '{{ .Values.immich.immich.configuration.server.externalDomain }}' /tmp/config.json
+          {{- end }}
+
+          echo "4. Checking Immich server /api/server/features (ML, reverse geocoding, OAuth, SMTP, configFile)..."
+          FEAT_STATUS=$(curl -sS \
+            -o /tmp/features.json -w '%{http_code}' --max-time 10 "${SERVER_URL}/api/server/features")
+          cat /tmp/features.json && echo ""
+          test "${FEAT_STATUS}" = "200"
+          grep -q '"smartSearch":true' /tmp/features.json
+          grep -q '"facialRecognition":true' /tmp/features.json
+          grep -q '"reverseGeocoding":true' /tmp/features.json
+          grep -q '"configFile":true' /tmp/features.json
+          {{- if .Values.immich.immich.configuration.oauth.enabled }}
+          grep -q '"oauth":true' /tmp/features.json
+          {{- end }}
+          {{- if .Values.immich.immich.configuration.oauth.autoLaunch }}
+          grep -q '"oauthAutoLaunch":true' /tmp/features.json
+          {{- end }}
+          {{- if not .Values.immich.immich.configuration.passwordLogin.enabled }}
+          grep -q '"passwordLogin":false' /tmp/features.json
+          {{- end }}
+          {{- if .Values.immich.immich.configuration.notifications.smtp.enabled }}
+          grep -q '"email":true' /tmp/features.json
+          {{- end }}
+
+          echo "5. Checking unauthenticated access to protected API fails closed (401) and security headers are set..."
+          AUTH_STATUS=$(curl -sS \
+            -o /dev/null -w '%{http_code}' --max-time 10 "${SERVER_URL}/api/users/me")
+          echo "Protected /api/users/me status: ${AUTH_STATUS}"
+          test "${AUTH_STATUS}" = "401"
+          HEADERS=$(curl -sS -D - -o /dev/null --max-time 10 "${SERVER_URL}/api/server/ping")
+          echo "${HEADERS}" | grep -iq "x-content-type-options:"
+          echo "${HEADERS}" | grep -iq "content-security-policy:"
+
+          {{- if (index .Values.immich "machine-learning").enabled }}
+          echo "6. Checking Immich machine-learning /ping returns HTTP 200..."
+          ML_STATUS=$(curl -sS --retry 5 --retry-delay 2 --retry-connrefused \
+            -o /tmp/ml-ping.txt -w '%{http_code}' --max-time 10 "${ML_URL}/ping")
+          cat /tmp/ml-ping.txt && echo ""
+          test "${ML_STATUS}" = "200"
+          grep -q 'pong' /tmp/ml-ping.txt
+          {{- end }}
+
+          echo "All Immich runtime e2e checks passed!"
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 64Mi
+  volumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 16Mi
+{{- end }}

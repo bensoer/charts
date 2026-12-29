@@ -1,0 +1,19 @@
+{{- if .Values.libraryPersistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "immich-wrapper.libraryPvcName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "immich-wrapper.labels" . | nindent 4 }}
+    app.kubernetes.io/component: library-storage
+spec:
+  accessModes:
+    {{- toYaml .Values.libraryPersistence.accessModes | nindent 4 }}
+  {{- if .Values.libraryPersistence.storageClass }}
+  storageClassName: {{ .Values.libraryPersistence.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.libraryPersistence.size | quote }}
+{{- end }}
