@@ -1,0 +1,22 @@
+apiVersion: v2
+name: trek
+description: A Helm chart wrapping TREK with CNPG Postgres, ESO/SSM secrets, Traefik IngressRoute, CertManager TLS, Security Hardening enforcement, NetworkPolicies, and validation
+type: application
+version: 0.1.0
+appVersion: "5.3.1"
+home: https://github.com/liketrek/TREK
+sources:
+  - https://github.com/liketrek/TREK
+keywords:
+  - trek
+  - travel
+  - self-hosted
+  - postgres
+  - cnpg
+  - traefik
+
+dependencies:
+  - name: trek
+    version: "5.3.1"
+    repository: "https://chart.liketrek.com"
+    alias: trek

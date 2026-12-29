@@ -1,0 +1,6 @@
+dependencies:
+- name: trek
+  repository: https://chart.liketrek.com
+  version: 5.3.1
+digest: sha256:fefb632f5721504d3182f5a0bba5bbf0c54eeda291316e6a04cb69cc16c44718
+generated: "2026-12-28T21:07:49.094420262-07:00"
