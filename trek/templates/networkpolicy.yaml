@@ -1,0 +1,105 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $subchartName := include "trek-wrapper.subchartName" . -}}
+{{- $cnpgCluster := include "trek-wrapper.cnpgClusterName" . -}}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "trek-wrapper.subchartFullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "trek-wrapper.labels" . | nindent 4 }}
+    app.kubernetes.io/component: web
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ $subchartName }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.traefikNamespaceSelector | nindent 14 }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.traefikPodSelector | nindent 14 }}
+        {{- if .Values.tests.enabled }}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: {{ include "trek-wrapper.name" . }}-test
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: helm-test
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ int .Values.trek.service.port }}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.dnsNamespaceSelector | nindent 14 }}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    {{- if .Values.cnpgDatabase.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ $cnpgCluster }}
+      ports:
+        - protocol: TCP
+          port: 5432
+    {{- end }}
+    {{- if .Values.networkPolicy.allowInternetEgress }}
+    - ports:
+        - protocol: TCP
+          port: 443
+    {{- end }}
+    {{- if .Values.extraConfigMap.data.SMTP_PORT }}
+    - ports:
+        - protocol: TCP
+          port: {{ int .Values.extraConfigMap.data.SMTP_PORT }}
+    {{- end }}
+    {{- with .Values.networkPolicy.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- if .Values.cnpgDatabase.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $cnpgCluster }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "trek-wrapper.labels" . | nindent 4 }}
+    app.kubernetes.io/component: database
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: {{ $cnpgCluster }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: {{ $subchartName }}
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ $cnpgCluster }}
+      ports:
+        - protocol: TCP
+          port: 5432
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.cnpgOperatorNamespaceSelector | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 8000
+{{- end }}
+{{- end }}

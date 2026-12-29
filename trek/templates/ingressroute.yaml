@@ -1,0 +1,38 @@
+{{- if .Values.traefik.ingressRoute.enabled }}
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ include "trek-wrapper.fullname" . }}-ingress-route
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "trek-wrapper.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    {{- toYaml .Values.traefik.ingressRoute.entryPoints | nindent 4 }}
+  routes:
+    - kind: Rule
+      match: Host(`{{ .Values.traefik.ingressRoute.domain }}`) && PathPrefix(`/`)
+      observability:
+        accessLogs: {{ .Values.traefik.ingressRoute.observability.accessLogs }}
+        metrics: {{ .Values.traefik.ingressRoute.observability.metrics }}
+        tracing: {{ .Values.traefik.ingressRoute.observability.tracing }}
+      priority: 10
+      {{- if .Values.traefik.ingressRoute.securityHeaders.enabled }}
+      middlewares:
+        - name: {{ include "trek-wrapper.middlewareName" . }}
+          namespace: {{ .Release.Namespace }}
+      {{- end }}
+      services:
+        - name: {{ include "trek-wrapper.subchartFullname" . }}
+          namespace: {{ .Release.Namespace }}
+          passHostHeader: true
+          port: {{ .Values.trek.service.port }}
+          responseForwarding:
+            flushInterval: 1ms
+          scheme: http
+          weight: 10
+  {{- if .Values.traefik.ingressRoute.tls.enabled }}
+  tls:
+    secretName: {{ include "trek-wrapper.tlsSecretName" . }}
+  {{- end }}
+{{- end }}

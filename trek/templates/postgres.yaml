@@ -1,0 +1,33 @@
+{{- if .Values.cnpgDatabase.enabled }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ include "trek-wrapper.cnpgClusterName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "trek-wrapper.labels" . | nindent 4 }}
+spec:
+  instances: {{ .Values.cnpgDatabase.instances }}
+  enableSuperuserAccess: {{ .Values.cnpgDatabase.enableSuperuserAccess }}
+  {{- if .Values.cnpgDatabase.imageName }}
+  imageName: {{ .Values.cnpgDatabase.imageName }}
+  {{- end }}
+
+  bootstrap:
+    initdb:
+      database: {{ .Values.cnpgDatabase.database }}
+      owner: {{ .Values.cnpgDatabase.owner }}
+      postInitApplicationSQL:
+        - {{ printf "ALTER SCHEMA public OWNER TO %s;" .Values.cnpgDatabase.owner | quote }}
+
+  {{- with .Values.cnpgDatabase.resources }}
+  resources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+
+  storage:
+    size: {{ .Values.cnpgDatabase.size }}
+    {{- if .Values.cnpgDatabase.storageClass }}
+    storageClass: {{ .Values.cnpgDatabase.storageClass }}
+    {{- end }}
+{{- end }}
