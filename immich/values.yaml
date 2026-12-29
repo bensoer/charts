@@ -1,0 +1,337 @@
+# Wrapper chart for Immich (https://docs.immich.app/overview/quick-start/)
+#
+# Extends the official Immich Helm chart (oci://ghcr.io/immich-app/immich-charts/immich)
+# and integrates it with the homelab stack:
+#   - Traefik IngressRoute + Security Headers Middleware (upstream ingress disabled)
+#   - Cert-Manager Certificate (letsencrypt-prod-cluster-issuer)
+#   - CNPG PostgreSQL 19 Cluster + Database CRD with VectorChord (vchord), pgvector, cube, earthdistance
+#   - Built-in Valkey subchart with iSCSI persistence
+#   - Synology SMB PVC (synology-nas-csi-smb-retain) for photo/video library (/data)
+#     so media artifacts remain directly accessible and manageable on the Synology NAS
+#     (official Immich does not natively support S3 object storage)
+#   - Synology iSCSI PVCs (synology-nas-csi-iscsi-retain) for Postgres, Valkey, server cache, and ML model cache
+#   - AWS SSM Parameter Store secrets via External Secrets Operator (ESO), injected via IMMICH_CONFIG_* env vars
+#   - Non-sensitive configuration in ConfigMaps only; zero secrets in values.yaml
+#   - AWS Cognito OIDC SSO + SendGrid SMTP notifications + Storage Template enabled
+#   - NetworkPolicies for server, machine-learning, valkey, and CNPG postgres
+#   - Helm-time validation (_validation.tpl + values.schema.json)
+#
+# Note on non-applicable features:
+#   - OpenRouter / LLM APIs: Immich ML runs local ONNX models (CLIP, InsightFace, PaddleOCR)
+#     inside immich-machine-learning; OpenRouter is not supported natively.
+#   - Nominatim: Immich reverse geocoding uses bundled offline GeoNames data in Postgres.
+#   - TREK / Dawarich: Immich does not have outbound TREK/Dawarich settings; instead,
+#     NetworkPolicy allows inbound API calls on port 2283 from trek and dawarich namespaces.
+
+nameOverride: ""
+fullnameOverride: immich
+
+immich:
+  # Shared defaults across Immich components (do NOT place secrets here — keep
+  # secrets scoped strictly to the server container).
+  controllers:
+    main:
+      containers:
+        main:
+          image:
+            tag: "v4.0.0"
+          env:
+            TZ: "America/Vancouver"
+            REDIS_HOSTNAME: '{{ printf "%s-valkey" .Release.Name }}'
+            IMMICH_CONFIG_MACHINE_LEARNING_URLS: '{{ printf "http://%s-machine-learning:3003" .Release.Name }}'
+
+  immich:
+    metrics:
+      enabled: false
+    persistence:
+      library:
+        # Must match the PVC created by libraryPersistence (defaults to immich-library)
+        existingClaim: immich-library
+    # Non-sensitive configuration rendered into the <release>-immich-config ConfigMap.
+    # NEVER place clientId, clientSecret, SMTP password, or other secrets here;
+    # sensitive IMMICH_CONFIG_* values are injected from ESO-managed immich-credentials.
+    configurationKind: ConfigMap
+    configuration:
+      server:
+        externalDomain: "https://immich.intra.soernet.ca"
+      passwordLogin:
+        enabled: true
+      oauth:
+        enabled: true
+        issuerUrl: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
+        scope: "openid email profile"
+        signingAlgorithm: "RS256"
+        profileSigningAlgorithm: "none"
+        tokenEndpointAuthMethod: "client_secret_post"
+        buttonText: "Login with Cognito"
+        autoRegister: true
+        autoLaunch: false
+        mobileOverrideEnabled: true
+        mobileRedirectUri: "https://immich.intra.soernet.ca/api/oauth/mobile-redirect"
+      notifications:
+        smtp:
+          enabled: true
+          from: "support@projectterris.com"
+          transport:
+            host: "smtp.sendgrid.net"
+            port: 587
+            secure: false
+            ignoreCert: false
+            username: "apikey"
+      storageTemplate:
+        enabled: true
+        hashVerificationEnabled: true
+        template: "{{y}}/{{y}}-{{MM}}-{{dd}}/{{filename}}"
+      reverseGeocoding:
+        enabled: true
+      machineLearning:
+        enabled: true
+      backup:
+        database:
+          enabled: false
+      newVersionCheck:
+        enabled: false
+
+  # Built-in Valkey (Redis-compatible) cache/queue with iSCSI persistence
+  valkey:
+    enabled: true
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+    controllers:
+      main:
+        strategy: Recreate
+        containers:
+          main:
+            image:
+              repository: docker.io/valkey/valkey
+              tag: 9.2.2-alpine@sha256:ae04a5023e8dcdcf6aee74542ca38e1e55769bad888e7b2fb99c232b6a63b21a
+              pullPolicy: IfNotPresent
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                cpu: 50m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+    persistence:
+      data:
+        enabled: true
+        type: persistentVolumeClaim
+        accessMode: ReadWriteOnce
+        size: 2Gi
+        storageClass: synology-nas-csi-iscsi-retain
+
+  # Immich Server (API + Web + Microservices)
+  server:
+    enabled: true
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+    controllers:
+      main:
+        # Recreate prevents ReadWriteOnce iSCSI cache PVC deadlock during updates
+        strategy: Recreate
+        containers:
+          main:
+            image:
+              repository: ghcr.io/immich-app/immich-server
+              pullPolicy: IfNotPresent
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+            env:
+              DB_URL:
+                valueFrom:
+                  secretKeyRef:
+                    name: immich-cluster-app
+                    key: uri
+              DB_VECTOR_EXTENSION: "vectorchord"
+              IMMICH_TRUSTED_PROXIES: "10.42.0.0/16,10.43.0.0/16"
+            envFrom:
+              - secretRef:
+                  name: immich-credentials
+            resources:
+              requests:
+                cpu: 250m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+    persistence:
+      cache:
+        enabled: true
+        type: persistentVolumeClaim
+        accessMode: ReadWriteOnce
+        size: 5Gi
+        storageClass: synology-nas-csi-iscsi-retain
+    # Disable upstream Kubernetes Ingress; Traefik IngressRoute is used instead
+    ingress:
+      main:
+        enabled: false
+
+  # Immich Machine Learning (local ONNX CLIP, facial recognition, OCR)
+  machine-learning:
+    enabled: true
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+    controllers:
+      main:
+        strategy: Recreate
+        containers:
+          main:
+            image:
+              repository: ghcr.io/immich-app/immich-machine-learning
+              pullPolicy: IfNotPresent
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+            env:
+              TRANSFORMERS_CACHE: /cache
+              HF_XET_CACHE: /cache/huggingface-xet
+              MPLCONFIGDIR: /cache/matplotlib-config
+            resources:
+              requests:
+                cpu: 250m
+                memory: 1Gi
+              limits:
+                memory: 4Gi
+    persistence:
+      cache:
+        enabled: true
+        type: persistentVolumeClaim
+        accessMode: ReadWriteOnce
+        size: 10Gi
+        storageClass: synology-nas-csi-iscsi-retain
+
+# Synology SMB PersistentVolumeClaim for Immich photo/video library (/data)
+libraryPersistence:
+  enabled: true
+  name: ""
+  storageClass: synology-nas-csi-smb-retain
+  accessModes:
+    - ReadWriteMany
+  size: 100Gi
+
+# CNPG PostgreSQL 19 Cluster + Database CRD with VectorChord (vchord)
+cnpgDatabase:
+  enabled: true
+  clusterName: ""
+  instances: 1
+  enableSuperuserAccess: false
+  imageName: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie
+  vchordImage: ghcr.io/pgsty/cnpg/vchord:1.5.0-19
+  database: immich
+  owner: immich
+  size: 20Gi
+  storageClass: synology-nas-csi-iscsi-retain
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+
+# Traefik IngressRoute & Cert-Manager Certificate
+traefik:
+  ingressRoute:
+    enabled: true
+    domain: immich.intra.soernet.ca
+    entryPoints:
+      - websecure
+    issuer: letsencrypt-prod-cluster-issuer
+    issuerKind: ClusterIssuer
+    tls:
+      enabled: true
+      createCertificate: true
+      secretName: ""
+    securityHeaders:
+      enabled: true
+      stsSeconds: 31536000
+      stsIncludeSubdomains: true
+      stsPreload: false
+      contentTypeNosniff: true
+      frameDeny: true
+      referrerPolicy: "strict-origin-when-cross-origin"
+    observability:
+      accessLogs: true
+      metrics: true
+      tracing: true
+
+# ESO ExternalSecret for sensitive Immich IMMICH_CONFIG_* environment variables
+credentialsSecret:
+  existingSecret: ""
+  eso:
+    enabled: true
+    refreshPolicy: OnChange
+    deletionPolicy: Retain
+    secretStore:
+      name: aws-use1-parameter-store-cluster-secret-store
+      kind: ClusterSecretStore
+    data:
+      IMMICH_CONFIG_OAUTH_CLIENT_ID: /k3s-homelab/immich/oauth/client_id
+      IMMICH_CONFIG_OAUTH_CLIENT_SECRET: /k3s-homelab/immich/oauth/client_secret
+      IMMICH_CONFIG_NOTIFICATIONS_SMTP_TRANSPORT_PASSWORD: /k3s-homelab/immich/smtp/password
+
+# NetworkPolicies for immich-server, machine-learning, valkey, and CNPG postgres
+networkPolicy:
+  enabled: true
+  allowInternetEgress: true
+  traefikNamespaceSelector:
+    kubernetes.io/metadata.name: traefik
+  traefikPodSelector:
+    app.kubernetes.io/name: traefik
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  cnpgOperatorNamespaceSelector:
+    kubernetes.io/metadata.name: cnpg-operator
+  # Allow TREK and Dawarich to reach Immich API internally if integrated
+  extraIngress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dawarich
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: trek
+      ports:
+        - protocol: TCP
+          port: 2283
+  extraEgress: []
+
+# Helm test pod configuration
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: "8.12.1"
+    pullPolicy: IfNotPresent
+
+# Chart-time validation & Security Hardening enforcement
+validation:
+  validateSsmPaths: true
+  allowLatestTag: false
+  enforceHardening: true

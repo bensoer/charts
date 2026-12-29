@@ -1,0 +1,26 @@
+apiVersion: v2
+name: immich
+description: A Helm chart wrapping Immich (self-hosted photo and video management) with CNPG Postgres (VectorChord), Valkey, Synology SMB library PVC, ESO/SSM secrets, Traefik IngressRoute, CertManager TLS, NetworkPolicies, and validation
+type: application
+version: 0.1.0
+appVersion: "v4.0.0"
+home: https://immich.app/
+icon: https://raw.githubusercontent.com/immich-app/immich/main/design/immich-logo.svg
+sources:
+  - https://github.com/immich-app/immich
+  - https://github.com/immich-app/immich-charts
+keywords:
+  - immich
+  - photos
+  - self-hosted
+  - postgres
+  - cnpg
+  - vectorchord
+  - valkey
+  - traefik
+
+dependencies:
+  - name: immich
+    version: "0.14.0"
+    repository: "oci://ghcr.io/immich-app/immich-charts"
+    alias: immich
