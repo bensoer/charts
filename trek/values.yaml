@@ -180,6 +180,7 @@ credentialsSecret:
       OIDC_CLIENT_ID: /k3s-homelab/trek/oauth/client_id
       OIDC_CLIENT_SECRET: /k3s-homelab/trek/oauth/client_secret
       SMTP_PASS: /k3s-homelab/trek/smtp/password
+      UNSPLASH_ACCESS_KEY: /k3s-homelab/trek/unsplash/access_key
 
 # NetworkPolicies for trek and CNPG postgres
 networkPolicy:
