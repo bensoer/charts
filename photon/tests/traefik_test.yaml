@@ -7,7 +7,16 @@ release:
   name: photon
   namespace: photon
 tests:
-  - it: renders Certificate, Middleware, and IngressRoute by default
+  - it: skips Traefik and CertManager resources by default
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders Certificate, Middleware, and IngressRoute when enabled
+    set:
+      traefik:
+        ingressRoute:
+          enabled: true
     asserts:
       - hasDocuments:
           count: 1
@@ -34,12 +43,3 @@ tests:
           path: spec.routes[0].services[0].port
           value: 2322
         template: ingressroute.yaml
-
-  - it: skips Traefik and CertManager resources when disabled
-    set:
-      traefik:
-        ingressRoute:
-          enabled: false
-    asserts:
-      - hasDocuments:
-          count: 0
