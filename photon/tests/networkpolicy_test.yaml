@@ -5,7 +5,7 @@ release:
   name: photon
   namespace: photon
 tests:
-  - it: renders NetworkPolicy allowing dawarich namespace, helm-test, DNS, and index downloads
+  - it: renders NetworkPolicy allowing helm-test, DNS, and index downloads with no hardcoded client namespaces by default
     asserts:
       - hasDocuments:
           count: 1
@@ -14,20 +14,14 @@ tests:
       - equal:
           path: metadata.name
           value: photon
-      - contains:
+      - equal:
           path: spec.ingress[0].from
-          content:
-            namespaceSelector:
-              matchLabels:
-                kubernetes.io/metadata.name: dawarich
-      - contains:
-          path: spec.ingress[0].from
-          content:
-            podSelector:
-              matchLabels:
-                app.kubernetes.io/name: photon-test
-                app.kubernetes.io/instance: photon
-                app.kubernetes.io/component: helm-test
+          value:
+            - podSelector:
+                matchLabels:
+                  app.kubernetes.io/name: photon-test
+                  app.kubernetes.io/instance: photon
+                  app.kubernetes.io/component: helm-test
 
   - it: supports custom allowedClientNamespaces and extraIngress rules
     set:
@@ -44,6 +38,12 @@ tests:
               - protocol: TCP
                 port: 2322
     asserts:
+      - contains:
+          path: spec.ingress[0].from
+          content:
+            namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: dawarich
       - contains:
           path: spec.ingress[0].from
           content:
