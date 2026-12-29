@@ -55,7 +55,7 @@ immich:
       server:
         externalDomain: "https://immich.intra.soernet.ca"
       passwordLogin:
-        enabled: true
+        enabled: false
       oauth:
         enabled: true
         issuerUrl: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
@@ -65,7 +65,7 @@ immich:
         tokenEndpointAuthMethod: "client_secret_post"
         buttonText: "Login with Cognito"
         autoRegister: true
-        autoLaunch: false
+        autoLaunch: true
         mobileOverrideEnabled: true
         mobileRedirectUri: "https://immich.intra.soernet.ca/api/oauth/mobile-redirect"
       notifications:
