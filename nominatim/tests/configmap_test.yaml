@@ -14,9 +14,9 @@ tests:
       - equal:
           path: metadata.name
           value: nominatim-config
-      - equal:
-          path: data.PBF_URL
-          value: "https://download.openstreetmap.fr/extracts/north-america/canada-latest.osm.pbf"
+      - matchRegex:
+          path: data.PBF_URLS
+          pattern: "british_columbia-latest\\.osm\\.pbf.*alberta-latest\\.osm\\.pbf.*yukon-latest\\.osm\\.pbf.*northwest_territories-latest\\.osm\\.pbf"
       - equal:
           path: data.IMPORT_STYLE
           value: "full"

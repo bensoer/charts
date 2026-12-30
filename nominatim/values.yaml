@@ -45,7 +45,8 @@ service:
 configMap:
   existingName: ""
   data:
-    PBF_URL: "https://download.openstreetmap.fr/extracts/north-america/canada-latest.osm.pbf"
+    # Comma-separated list of OSM PBF extracts (BC, Alberta, Yukon, NWT ~1.85 GB total vs 4.3 GB all-Canada)
+    PBF_URLS: "https://download.openstreetmap.fr/extracts/north-america/canada/british_columbia-latest.osm.pbf,https://download.openstreetmap.fr/extracts/north-america/canada/alberta-latest.osm.pbf,https://download.openstreetmap.fr/extracts/north-america/canada/yukon-latest.osm.pbf,https://download.openstreetmap.fr/extracts/north-america/canada/northwest_territories-latest.osm.pbf"
     IMPORT_STYLE: "full"
     REVERSE_ONLY: "false"
     THREADS: "2"
@@ -76,7 +77,7 @@ cnpgDatabase:
   imageName: ghcr.io/cloudnative-pg/postgis:17-3-standard-trixie
   database: nominatim
   owner: nominatim
-  size: 30Gi
+  size: 50Gi
   storageClass: synology-nas-csi-iscsi-retain
   resources:
     requests:

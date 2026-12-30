@@ -37,6 +37,9 @@ tests:
       - equal:
           path: spec.resources.limits.memory
           value: 2Gi
+      - equal:
+          path: spec.storage.size
+          value: 50Gi
 
   - it: does not render CNPG Cluster when disabled
     set:
