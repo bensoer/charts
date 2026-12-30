@@ -98,15 +98,30 @@ spec:
                 psql -d postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname='www-data'" | grep -q 1 && psql -d postgres -c 'ALTER ROLE "www-data" WITH LOGIN;' || psql -d postgres -c 'CREATE ROLE "www-data" NOSUPERUSER NOCREATEDB NOCREATEROLE LOGIN;'
                 psql -d postgres -c "DROP DATABASE IF EXISTS \"${PGDATABASE}\";"
 
-                if [ ! -s "${PROJECT_DIR}/data.osm.pbf" ]; then
-                  echo "Downloading OSM extract from ${PBF_URL}..."
-                  curl -fL -A "${USER_AGENT:-mediagis/nominatim-docker:5.3}" "${PBF_URL}" -o "${PROJECT_DIR}/data.osm.pbf.tmp"
-                  mv "${PROJECT_DIR}/data.osm.pbf.tmp" "${PROJECT_DIR}/data.osm.pbf"
-                else
-                  echo "Reusing cached OSM extract at ${PROJECT_DIR}/data.osm.pbf"
+                URLS="${PBF_URLS:-${PBF_URL:-}}"
+                if [ -z "${URLS}" ]; then
+                  echo "ERROR: PBF_URLS or PBF_URL must be set" >&2
+                  exit 1
                 fi
 
-                IMPORT_ARGS=(import --osm-file "${PROJECT_DIR}/data.osm.pbf" --threads "${THREADS:-2}" --osm2pgsql-cache "${OSM2PGSQL_CACHE:-512}")
+                IMPORT_ARGS=(import --threads "${THREADS:-2}" --osm2pgsql-cache "${OSM2PGSQL_CACHE:-512}")
+                PBF_FILES=()
+                IFS=',' read -ra URL_LIST <<< "${URLS}"
+                for url in "${URL_LIST[@]}"; do
+                  url=$(echo "${url}" | tr -d '[:space:]')
+                  [ -z "${url}" ] && continue
+                  fname="${PROJECT_DIR}/$(basename "${url}")"
+                  if [ ! -s "${fname}" ]; then
+                    echo "Downloading OSM extract from ${url}..."
+                    curl -fL -A "${USER_AGENT:-mediagis/nominatim-docker:5.3}" "${url}" -o "${fname}.tmp"
+                    mv "${fname}.tmp" "${fname}"
+                  else
+                    echo "Reusing cached OSM extract at ${fname}"
+                  fi
+                  IMPORT_ARGS+=(--osm-file "${fname}")
+                  PBF_FILES+=("${fname}")
+                done
+
                 if [ "${REVERSE_ONLY:-false}" = "true" ]; then
                   IMPORT_ARGS+=(--reverse-only)
                 fi
@@ -115,7 +130,7 @@ spec:
                 nominatim "${IMPORT_ARGS[@]}"
                 nominatim index --threads "${THREADS:-2}"
                 nominatim admin --check-database
-                rm -f "${PROJECT_DIR}/data.osm.pbf"
+                rm -f "${PBF_FILES[@]}" "${PROJECT_DIR}/data.osm.pbf"
               fi
 
               nominatim refresh --website --functions

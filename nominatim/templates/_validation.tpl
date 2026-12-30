@@ -44,13 +44,24 @@ Included once from deployment.yaml so all checks run on helm template / lint / i
   {{- end -}}
 {{- end -}}
 
-{{/* 3. Validate PBF_URL */}}
+{{/* 3. Validate PBF_URLS / PBF_URL */}}
+{{- $pbfUrls := index .Values.configMap.data "PBF_URLS" | default "" -}}
 {{- $pbfUrl := index .Values.configMap.data "PBF_URL" | default "" -}}
-{{- if and (not .Values.configMap.existingName) (not $pbfUrl) -}}
-  {{- fail "configMap.data.PBF_URL is required when configMap.existingName is not set" -}}
+{{- if and (not .Values.configMap.existingName) (not $pbfUrls) (not $pbfUrl) -}}
+  {{- fail "configMap.data.PBF_URLS or configMap.data.PBF_URL is required when configMap.existingName is not set" -}}
 {{- end -}}
-{{- if and $pbfUrl (not (or (hasPrefix "https://" $pbfUrl) (hasPrefix "http://" $pbfUrl))) -}}
-  {{- fail (printf "configMap.data.PBF_URL %q must start with https:// or http://" $pbfUrl) -}}
+{{- if $pbfUrl -}}
+  {{- if not (or (hasPrefix "https://" $pbfUrl) (hasPrefix "http://" $pbfUrl)) -}}
+    {{- fail (printf "configMap.data.PBF_URL %q must start with https:// or http://" $pbfUrl) -}}
+  {{- end -}}
+{{- end -}}
+{{- if $pbfUrls -}}
+  {{- range $u := splitList "," $pbfUrls -}}
+    {{- $trimmed := trim $u -}}
+    {{- if and $trimmed (not (or (hasPrefix "https://" $trimmed) (hasPrefix "http://" $trimmed))) -}}
+      {{- fail (printf "configMap.data.PBF_URLS entry %q must start with https:// or http://" $trimmed) -}}
+    {{- end -}}
+  {{- end -}}
 {{- end -}}
 
 {{/* 4. Validate CNPG database configuration */}}
