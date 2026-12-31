@@ -75,7 +75,7 @@ dawarich:
     # AWS Cognito OIDC configuration (non-sensitive; client_id/secret come from ESO)
     oidcIssuer: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
     oidcRedirectUri: "https://dawarich.soernet.ca/users/auth/openid_connect/callback"
-    oidcProviderName: "Cognito"
+    oidcProviderName: "Project Terris"
     oidcAutoRegister: "true"
     oidcPkceEnabled: "true"
     # SendGrid SMTP configuration (non-sensitive; username/password come from ESO)

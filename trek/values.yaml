@@ -73,7 +73,7 @@ trek:
     ALLOW_INTERNAL_NETWORK: "true"
     # OIDC SSO (AWS Cognito) — OIDC_ONLY=true disables password login/registration
     OIDC_ISSUER: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
-    OIDC_DISPLAY_NAME: "Cognito"
+    OIDC_DISPLAY_NAME: "Project Terris"
     OIDC_ONLY: "true"
     OIDC_SCOPE: "openid email profile"
 
