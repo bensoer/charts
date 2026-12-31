@@ -20,6 +20,18 @@ tests:
           value: dawarich-cert
         template: certificate.yaml
       - equal:
+          path: spec.commonName
+          value: dawarich.soernet.ca
+        template: certificate.yaml
+      - contains:
+          path: spec.dnsNames
+          content: dawarich.soernet.ca
+        template: certificate.yaml
+      - contains:
+          path: spec.dnsNames
+          content: dawarich.intra.soernet.ca
+        template: certificate.yaml
+      - equal:
           path: spec.issuerRef
           value:
             kind: ClusterIssuer
@@ -43,7 +55,7 @@ tests:
         template: ingressroute.yaml
       - equal:
           path: spec.routes[0].match
-          value: Host(`dawarich.intra.soernet.ca`) && PathPrefix(`/`)
+          value: (Host(`dawarich.soernet.ca`) || Host(`dawarich.intra.soernet.ca`)) && PathPrefix(`/`)
         template: ingressroute.yaml
       - equal:
           path: spec.routes[0].services[0].name

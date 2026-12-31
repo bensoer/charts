@@ -60,7 +60,7 @@ dawarich:
   env:
     railsEnv: "production"
     applicationProtocol: "https"
-    domain: "dawarich.intra.soernet.ca"
+    domain: "dawarich.soernet.ca"
     timeZone: "America/Vancouver"
     distanceUnit: "km"
     minMinutesSpentInCity: "60"
@@ -74,7 +74,7 @@ dawarich:
     allowEmailPasswordLogin: "false"
     # AWS Cognito OIDC configuration (non-sensitive; client_id/secret come from ESO)
     oidcIssuer: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
-    oidcRedirectUri: "https://dawarich.intra.soernet.ca/users/auth/openid_connect/callback"
+    oidcRedirectUri: "https://dawarich.soernet.ca/users/auth/openid_connect/callback"
     oidcProviderName: "Cognito"
     oidcAutoRegister: "true"
     oidcPkceEnabled: "true"
@@ -117,6 +117,7 @@ dawarich:
   dawarich:
     replicaCount: 1
     hosts:
+      - "dawarich.soernet.ca"
       - "dawarich.intra.soernet.ca"
     resources:
       requests:
@@ -234,7 +235,9 @@ cnpgDatabase:
 traefik:
   ingressRoute:
     enabled: true
-    domain: dawarich.intra.soernet.ca
+    domain: dawarich.soernet.ca
+    additionalDomains:
+      - dawarich.intra.soernet.ca
     entryPoints:
       - websecure
     issuer: letsencrypt-prod-cluster-issuer
