@@ -64,11 +64,12 @@ trek:
     PORT: "3000"
     TZ: "America/Vancouver"
     LOG_LEVEL: "info"
-    APP_URL: "https://trek.intra.soernet.ca"
-    ALLOWED_ORIGINS: "https://trek.intra.soernet.ca"
+    APP_URL: "https://trek.soernet.ca"
+    ALLOWED_ORIGINS: "https://trek.soernet.ca,https://trek.intra.soernet.ca"
     FORCE_HTTPS: "true"
     HSTS_INCLUDE_SUBDOMAINS: "true"
-    TRUST_PROXY: "1"
+    # 2 proxy hops: Cloudflare Tunnel/edge + Traefik
+    TRUST_PROXY: "2"
     ALLOW_INTERNAL_NETWORK: "true"
     # OIDC SSO (AWS Cognito) — OIDC_ONLY=true disables password login/registration
     OIDC_ISSUER: "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_5WEoAtPgk"
@@ -143,7 +144,9 @@ cnpgDatabase:
 traefik:
   ingressRoute:
     enabled: true
-    domain: trek.intra.soernet.ca
+    domain: trek.soernet.ca
+    additionalDomains:
+      - trek.intra.soernet.ca
     entryPoints:
       - websecure
     issuer: letsencrypt-prod-cluster-issuer

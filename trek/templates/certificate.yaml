@@ -11,6 +11,9 @@ spec:
   secretName: {{ include "trek-wrapper.tlsSecretName" . }}
   dnsNames:
     - {{ .Values.traefik.ingressRoute.domain }}
+    {{- range .Values.traefik.ingressRoute.additionalDomains }}
+    - {{ . }}
+    {{- end }}
   issuerRef:
     kind: {{ .Values.traefik.ingressRoute.issuerKind }}
     name: {{ .Values.traefik.ingressRoute.issuer }}

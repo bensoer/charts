@@ -9,9 +9,17 @@ metadata:
 spec:
   entryPoints:
     {{- toYaml .Values.traefik.ingressRoute.entryPoints | nindent 4 }}
+  {{- $hosts := list (printf "Host(`%s`)" .Values.traefik.ingressRoute.domain) -}}
+  {{- range .Values.traefik.ingressRoute.additionalDomains -}}
+    {{- $hosts = append $hosts (printf "Host(`%s`)" .) -}}
+  {{- end -}}
+  {{- $hostMatch := first $hosts -}}
+  {{- if gt (len $hosts) 1 -}}
+    {{- $hostMatch = printf "(%s)" (join " || " $hosts) -}}
+  {{- end }}
   routes:
     - kind: Rule
-      match: Host(`{{ .Values.traefik.ingressRoute.domain }}`) && PathPrefix(`/`)
+      match: {{ $hostMatch }} && PathPrefix(`/`)
       observability:
         accessLogs: {{ .Values.traefik.ingressRoute.observability.accessLogs }}
         metrics: {{ .Values.traefik.ingressRoute.observability.metrics }}
