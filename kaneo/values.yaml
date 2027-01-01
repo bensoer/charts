@@ -25,7 +25,7 @@ kaneo:
       - name: SMTP_SECURE
         value: "true"
       - name: PGSSLMODE
-        value: "require"
+        value: "no-verify"
       - name: SMTP_FROM
         value: support@projectterris.com
 
