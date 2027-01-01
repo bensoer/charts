@@ -1,0 +1,1 @@
+{{- include "speedtest-tracker.validate" . -}}
