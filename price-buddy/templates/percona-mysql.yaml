@@ -6,22 +6,27 @@ metadata:
 spec:
   crVersion: 1.18.0
   secretsName: {{ include "price-buddy.fullname" . }}-cluster-secrets
+  {{- if .Values.perconaMySQLDatabase.sslSecretName }}
+  sslSecretName: {{ .Values.perconaMySQLDatabase.sslSecretName }}
+  {{- end }}
+  {{- if .Values.perconaMySQLDatabase.sslInternalSecretName }}
+  sslInternalSecretName: {{ .Values.perconaMySQLDatabase.sslInternalSecretName }}
+  {{- end }}
   allowUnsafeConfigurations: true  # required for 1-node clusters
   pxc:
     size: 1
-    # Need to change to the open source 
     image: percona/percona-xtradb-cluster:8.0.42-33.1
     autoRecovery: true
+    {{- with .Values.perconaMySQLDatabase.resources }}
     resources:
-      requests:
-        memory: "512Mi"
-        cpu: "250m"
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
     podDisruptionBudget:
       minAvailable: 0
     volumeSpec:
       persistentVolumeClaim:
-        accessModes: [ "ReadWriteOnce" ]    
-        storageClassName: {{ .Values.perconaMySQLDatabase.storageClass}}
+        accessModes: [ {{ .Values.perconaMySQLDatabase.accessMode | quote }} ]
+        storageClassName: {{ .Values.perconaMySQLDatabase.storageClass }}
         resources:
           requests:
             storage: {{ .Values.perconaMySQLDatabase.size }}
@@ -31,7 +36,7 @@ spec:
       - pricebuddy
       grants:
         - ALL PRIVILEGES
-      withGrantOption: true
+      withGrantOption: {{ .Values.perconaMySQLDatabase.withGrantOption | default false }}
   proxysql:
     enabled: false
   haproxy:

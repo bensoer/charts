@@ -161,6 +161,15 @@ perconaMySQLDatabase:
   storageClass: synology-nas-csi-iscsi-retain
   accessMode: ReadWriteOnce
   size: 10Gi
+  withGrantOption: false
+  sslSecretName: ""
+  sslInternalSecretName: ""
+  resources:
+    requests:
+      memory: "1Gi"
+      cpu: "250m"
+    limits:
+      memory: "1Gi"
 
 
 # Persistence for PriceBuddy cache / storage / file config
