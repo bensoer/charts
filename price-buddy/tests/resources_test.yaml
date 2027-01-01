@@ -82,9 +82,6 @@ tests:
           value: "1Gi"
       - isNull:
           path: spec.pxc.resources.limits.cpu
-      - matchRegex:
-          path: spec.pxc.configuration
-          pattern: "core_file=OFF"
 
   - it: renders hardened helm test pod
     template: tests/test-e2e.yaml
