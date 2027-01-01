@@ -1,0 +1,35 @@
+suite: cert-manager resources tests
+templates:
+  - eso-cloudflare-credentials.yaml
+  - selfsigned-cluster-issuer.yaml
+  - letsencrypt-dev-cluster-issuer-with-cloudflare-dns01.yaml
+  - letsencrypt-prod-cluster-issuer-with-cloudflare-dns01.yaml
+release:
+  name: certmanager
+  namespace: cert-manager
+tests:
+  - it: renders self-signed ClusterIssuer by default
+    template: selfsigned-cluster-issuer.yaml
+    asserts:
+      - isKind:
+          of: ClusterIssuer
+
+  - it: renders ExternalSecret and LetsEncrypt issuers when enabled
+    set:
+      cloudflareCredentialsFromESO:
+        enabled: true
+      issuers:
+        letsEncryptDevWithCloudflareDns01:
+          enabled: true
+        letsEncryptProdWithCloudflareDns01:
+          enabled: true
+    asserts:
+      - isKind:
+          of: ExternalSecret
+        template: eso-cloudflare-credentials.yaml
+      - isKind:
+          of: ClusterIssuer
+        template: letsencrypt-dev-cluster-issuer-with-cloudflare-dns01.yaml
+      - isKind:
+          of: ClusterIssuer
+        template: letsencrypt-prod-cluster-issuer-with-cloudflare-dns01.yaml
