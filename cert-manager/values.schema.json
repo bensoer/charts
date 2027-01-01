@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "Cert-Manager Wrapper Helm Chart Values",
+  "type": "object",
+  "required": [
+    "certmanager",
+    "issuers",
+    "cloudflareCredentialsFromESO",
+    "validation"
+  ],
+  "properties": {
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "certmanager": {
+      "type": "object",
+      "properties": {
+        "crds": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" }
+          }
+        },
+        "prometheus": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" }
+          }
+        },
+        "dns01RecursiveNameservers": { "type": "string" },
+        "dns01RecursiveNameserversOnly": { "type": "boolean" }
+      }
+    },
+    "issuers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "clusterSelfSigned",
+        "letsEncryptDevWithCloudflareDns01",
+        "letsEncryptProdWithCloudflareDns01"
+      ],
+      "properties": {
+        "clusterSelfSigned": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" }
+          }
+        },
+        "letsEncryptDevWithCloudflareDns01": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "acmeEmail", "cloudflare"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "acmeEmail": { "type": "string", "minLength": 1 },
+            "cloudflare": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["email", "apiTokenSecretRef"],
+              "properties": {
+                "email": { "type": "string", "minLength": 1 },
+                "apiTokenSecretRef": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "key"],
+                  "properties": {
+                    "name": { "type": "string", "minLength": 1 },
+                    "key": { "type": "string", "minLength": 1 }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "letsEncryptProdWithCloudflareDns01": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "acmeEmail", "cloudflare"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "acmeEmail": { "type": "string", "minLength": 1 },
+            "cloudflare": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["email", "apiTokenSecretRef"],
+              "properties": {
+                "email": { "type": "string", "minLength": 1 },
+                "apiTokenSecretRef": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "key"],
+                  "properties": {
+                    "name": { "type": "string", "minLength": 1 },
+                    "key": { "type": "string", "minLength": 1 }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "cloudflareCredentialsFromESO": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "secretStoreRef", "remoteRefKey"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "secretStoreRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "kind"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "kind": { "type": "string", "enum": ["ClusterSecretStore", "SecretStore"] }
+          }
+        },
+        "remoteRefKey": { "type": "string", "minLength": 1 }
+      }
+    },
+    "validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enforceHardening", "validateSsmPaths"],
+      "properties": {
+        "enforceHardening": { "type": "boolean" },
+        "validateSsmPaths": { "type": "boolean" }
+      }
+    }
+  }
+}

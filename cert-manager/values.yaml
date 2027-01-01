@@ -33,3 +33,7 @@ cloudflareCredentialsFromESO:
     name: aws-use1-parameter-store-cluster-secret-store
     kind: ClusterSecretStore
   remoteRefKey: /k3s-homelab/certmanager/cloudflare-api-token
+
+validation:
+  enforceHardening: true
+  validateSsmPaths: true
