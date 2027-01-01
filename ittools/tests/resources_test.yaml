@@ -21,7 +21,7 @@ tests:
           count: 0
         template: middleware.yaml
       - hasDocuments:
-          count: 0
+          count: 1
         template: networkpolicy.yaml
 
   - it: renders Middleware when securityHeaders enabled
