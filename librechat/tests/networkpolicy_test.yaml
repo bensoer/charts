@@ -1,0 +1,29 @@
+suite: networkpolicy tests
+templates:
+  - networkpolicy.yaml
+release:
+  name: librechat
+  namespace: librechat
+tests:
+  - it: renders no NetworkPolicy by default (safe rollout)
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders app and cnpg NetworkPolicies when enabled
+    set:
+      networkPolicy:
+        enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 0
+      - isKind:
+          of: NetworkPolicy
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: librechat-rag-cluster
+        documentIndex: 1

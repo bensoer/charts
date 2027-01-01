@@ -1,0 +1,56 @@
+suite: traefik and cert-manager tests
+templates:
+  - ingressroute.yaml
+  - certificate.yaml
+  - middleware.yaml
+release:
+  name: librechat
+  namespace: librechat
+tests:
+  - it: renders IngressRoute and Certificate by default
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: ingressroute.yaml
+      - hasDocuments:
+          count: 1
+        template: certificate.yaml
+      - hasDocuments:
+          count: 0
+        template: middleware.yaml
+      - equal:
+          path: spec.tls.secretName
+          value: librechat-cert
+        template: ingressroute.yaml
+
+  - it: renders security headers Middleware and wires it when enabled
+    set:
+      traefik:
+        ingressRoute:
+          securityHeaders:
+            enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: middleware.yaml
+      - equal:
+          path: spec.headers.frameDeny
+          value: true
+        template: middleware.yaml
+      - equal:
+          path: spec.routes[0].middlewares[0].name
+          value: librechat-security-headers
+        template: ingressroute.yaml
+
+  - it: renders nothing when ingressRoute is disabled
+    set:
+      traefik:
+        ingressRoute:
+          enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: ingressroute.yaml
+      - hasDocuments:
+          count: 0
+        template: certificate.yaml
