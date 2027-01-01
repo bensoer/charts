@@ -1,0 +1,69 @@
+suite: chart validation and security hardening tests
+templates:
+  - validate.yaml
+release:
+  name: speedtest-tracker
+  namespace: speedtest-tracker
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects inline APP_KEY in env
+    set:
+      env:
+        - name: APP_KEY
+          value: "base64:inline-secret"
+    asserts:
+      - failedTemplate:
+          errorPattern: "APP_KEY must not be set inline"
+
+  - it: rejects non-string env value
+    set:
+      env:
+        - name: PRUNE_RESULTS_OLDER_THAN
+          value: 90
+    asserts:
+      - failedTemplate:
+          errorPattern: "got number, want string"
+
+  - it: rejects appKeyFromESO remoteRefKey without leading slash
+    set:
+      appKeyFromESO:
+        enabled: true
+        remoteRefKey: "relative/path"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects undeclared top-level field
+    set:
+      badKey: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties"
+
+  - it: rejects invalid persistence.accessMode
+    set:
+      persistence:
+        accessMode: "Invalid"
+    asserts:
+      - failedTemplate:
+          errorPattern: "value must be one of"
+
+  - it: enforces serviceAccount.automount=false
+    set:
+      serviceAccount:
+        automount: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "automount must be false"
+
+  - it: rejects latest image tag
+    set:
+      image:
+        tag: "latest"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Mutable image tag 'latest' is disallowed"

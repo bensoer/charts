@@ -1,0 +1,71 @@
+suite: speedtest-tracker resources tests
+templates:
+  - eso-speedtest-tracker-credentials.yaml
+  - ingressroute.yaml
+  - certificate.yaml
+  - middleware.yaml
+  - networkpolicy.yaml
+  - tests/test-e2e.yaml
+release:
+  name: speedtest-tracker
+  namespace: speedtest-tracker
+tests:
+  - it: renders ExternalSecret when appKeyFromESO is enabled
+    template: eso-speedtest-tracker-credentials.yaml
+    set:
+      appKeyFromESO:
+        enabled: true
+    asserts:
+      - isKind:
+          of: ExternalSecret
+
+  - it: renders IngressRoute and Certificate by default
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: ingressroute.yaml
+      - hasDocuments:
+          count: 1
+        template: certificate.yaml
+      - hasDocuments:
+          count: 0
+        template: middleware.yaml
+      - hasDocuments:
+          count: 0
+        template: networkpolicy.yaml
+
+  - it: renders Middleware when securityHeaders enabled
+    set:
+      traefik:
+        ingressRoute:
+          securityHeaders:
+            enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: middleware.yaml
+      - equal:
+          path: spec.routes[0].middlewares[0].name
+          value: speedtest-tracker-security-headers
+        template: ingressroute.yaml
+
+  - it: renders NetworkPolicy when enabled
+    set:
+      networkPolicy:
+        enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: networkpolicy.yaml
+
+  - it: renders hardened helm test pod
+    template: tests/test-e2e.yaml
+    asserts:
+      - isKind:
+          of: Pod
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.securityContext.runAsNonRoot
+          value: true
