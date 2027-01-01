@@ -575,6 +575,7 @@ open-webui:
   # -- Env vars added to the Open WebUI deployment. Most up-to-date environment variables can be found here: https://docs.openwebui.com/getting-started/env-configuration. Variables can be defined as list or map style.
   extraEnvVars:
     WEBUI_URL: https://openwebui.intra.soernet.ca
+    PGSSLMODE: "require"
 
     TERMINALS_API_KEY:
       valueFrom:
@@ -902,6 +903,8 @@ cnpgDatabase:
   storageClass: synology-nas-csi-iscsi-retain
   size: 10Gi
   instances: 1
+  tls:
+    enabled: true
 
 traefik:
   ingressRoute:
@@ -909,6 +912,14 @@ traefik:
     domain: openwebui.intra.soernet.ca
     issuer: letsencrypt-prod-cluster-issuer
     issuerKind: ClusterIssuer
+    securityHeaders:
+      enabled: false
+      stsSeconds: 31536000
+      stsIncludeSubdomains: true
+      stsPreload: true
+      contentTypeNosniff: true
+      frameDeny: true
+      referrerPolicy: strict-origin-when-cross-origin
 
 s3Secret:
   eso:
@@ -947,3 +958,28 @@ terminalsSecret:
       name: aws-use1-parameter-store-cluster-secret-store
       kind: ClusterSecretStore
     terminalsSecretRemoteRefKey: /k3s-homelab/openwebui/terminals_secret
+
+networkPolicy:
+  enabled: true
+  traefikNamespaceSelector:
+    kubernetes.io/metadata.name: traefik
+  traefikPodSelector:
+    app.kubernetes.io/name: traefik
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  cnpgOperatorNamespaceSelector:
+    kubernetes.io/metadata.name: cnpg-operator
+  allowInternetEgress: true
+  extraEgress: []
+
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: 8.13.0
+    pullPolicy: IfNotPresent
+
+validation:
+  enforceHardening: true
+  validateSsmPaths: true
+  allowLatestTag: false

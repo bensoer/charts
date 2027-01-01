@@ -1,0 +1,81 @@
+suite: traefik, netpol, and helm test pod tests
+templates:
+  - ingressroute.yaml
+  - certificate.yaml
+  - middleware.yaml
+  - networkpolicy.yaml
+  - tests/test-e2e.yaml
+release:
+  name: stirlingpdf
+  namespace: stirlingpdf
+tests:
+  - it: renders websecure IngressRoute, Certificate, Middleware, and NetworkPolicy by default
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: ingressroute.yaml
+      - equal:
+          path: spec.entryPoints[0]
+          value: websecure
+        template: ingressroute.yaml
+      - equal:
+          path: spec.tls.secretName
+          value: stirlingpdf-cert
+        template: ingressroute.yaml
+      - equal:
+          path: spec.routes[0].middlewares[0].name
+          value: stirlingpdf-security-headers
+        template: ingressroute.yaml
+      - hasDocuments:
+          count: 1
+        template: certificate.yaml
+      - isKind:
+          of: Certificate
+        template: certificate.yaml
+      - equal:
+          path: spec.secretName
+          value: stirlingpdf-cert
+        template: certificate.yaml
+      - hasDocuments:
+          count: 1
+        template: middleware.yaml
+      - hasDocuments:
+          count: 1
+        template: networkpolicy.yaml
+
+  - it: omits IngressRoute, Certificate, and Middleware when disabled
+    set:
+      traefik:
+        ingressRoute:
+          enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: ingressroute.yaml
+      - hasDocuments:
+          count: 0
+        template: certificate.yaml
+      - hasDocuments:
+          count: 0
+        template: middleware.yaml
+
+  - it: omits NetworkPolicy when disabled
+    set:
+      networkPolicy:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: networkpolicy.yaml
+
+  - it: renders hardened helm test pod
+    template: tests/test-e2e.yaml
+    asserts:
+      - isKind:
+          of: Pod
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.securityContext.runAsNonRoot
+          value: true

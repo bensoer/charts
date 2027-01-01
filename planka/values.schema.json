@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "Planka Wrapper Helm Chart Values",
+  "type": "object",
+  "required": [
+    "planka",
+    "credentialsFromESO",
+    "cnpgDatabase",
+    "traefik",
+    "networkPolicy",
+    "tests",
+    "validation"
+  ],
+  "properties": {
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "planka": {
+      "type": "object",
+      "required": ["fullnameOverride"],
+      "properties": {
+        "fullnameOverride": { "type": "string", "minLength": 1 },
+        "baseUrl": { "type": "string", "minLength": 1 },
+        "image": {
+          "type": "object",
+          "properties": {
+            "tag": { "type": "string", "minLength": 1 }
+          }
+        },
+        "postgresql": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" }
+          }
+        },
+        "extraEnv": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "value": { "type": "string" },
+              "valueFrom": { "type": "object" }
+            }
+          }
+        }
+      }
+    },
+    "credentialsFromESO": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "secretStoreRef",
+        "keyRemoteRefKey",
+        "adminUsernameRemoteRefKey",
+        "adminPasswordRemoteRefKey"
+      ],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "secretStoreRef": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "kind"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "kind": { "type": "string", "enum": ["ClusterSecretStore", "SecretStore"] }
+          }
+        },
+        "keyRemoteRefKey": { "type": "string", "minLength": 1 },
+        "adminUsernameRemoteRefKey": { "type": "string", "minLength": 1 },
+        "adminPasswordRemoteRefKey": { "type": "string", "minLength": 1 }
+      }
+    },
+    "cnpgDatabase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "storageClass", "size", "instances"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "storageClass": { "type": "string", "minLength": 1 },
+        "size": { "type": "string", "pattern": "^[0-9]+(Gi|Mi|Ti)$" },
+        "instances": { "type": "integer", "minimum": 1 },
+        "tls": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "traefik": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ingressRoute"],
+      "properties": {
+        "ingressRoute": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "domain": { "type": "string" },
+            "securityHeaders": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "stsSeconds": { "type": "integer", "minimum": 0 },
+                "stsIncludeSubdomains": { "type": "boolean" },
+                "stsPreload": { "type": "boolean" },
+                "contentTypeNosniff": { "type": "boolean" },
+                "frameDeny": { "type": "boolean" },
+                "referrerPolicy": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "traefikNamespaceSelector": { "type": "object", "additionalProperties": { "type": "string" } },
+        "traefikPodSelector": { "type": "object", "additionalProperties": { "type": "string" } },
+        "dnsNamespaceSelector": { "type": "object", "additionalProperties": { "type": "string" } },
+        "cnpgOperatorNamespaceSelector": { "type": "object", "additionalProperties": { "type": "string" } },
+        "extraEgress": { "type": "array" }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "image"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repository", "tag", "pullPolicy"],
+          "properties": {
+            "repository": { "type": "string", "minLength": 1 },
+            "tag": { "type": "string", "minLength": 1 },
+            "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
+          }
+        }
+      }
+    },
+    "validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enforceHardening", "validateSsmPaths", "allowLatestTag"],
+      "properties": {
+        "enforceHardening": { "type": "boolean" },
+        "validateSsmPaths": { "type": "boolean" },
+        "allowLatestTag": { "type": "boolean" }
+      }
+    }
+  }
+}

@@ -18,6 +18,11 @@ spec:
       tracing: true
     # Set a priority
     priority: 10
+    {{- if and .Values.traefik.ingressRoute.securityHeaders .Values.traefik.ingressRoute.securityHeaders.enabled }}
+    middlewares:
+      - name: {{ include "librechat.fullname" . }}-security-headers
+        namespace: {{ .Release.Namespace }}
+    {{- end }}
     services:
     # Target the service deployed by the librechat dependency chart
     # (see fullnameOverride in values.yaml)

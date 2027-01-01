@@ -5,6 +5,8 @@ cnpgDatabase:
   storageClass: synology-nas-csi-iscsi-retain
   size: 1Gi
   instances: 1
+  tls:
+    enabled: true
 
 adminCredentials:
   explicite:
@@ -35,3 +37,27 @@ traefik:
 service:
   type: ClusterIP
   port: 8080
+
+networkPolicy:
+  enabled: true
+  traefikNamespaceSelector:
+    kubernetes.io/metadata.name: traefik
+  traefikPodSelector:
+    app.kubernetes.io/name: traefik
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  cnpgOperatorNamespaceSelector:
+    kubernetes.io/metadata.name: cnpg-operator
+  extraEgress: []
+
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: 8.13.0
+    pullPolicy: IfNotPresent
+
+validation:
+  enforceHardening: true
+  validateSsmPaths: true
+  allowLatestTag: false

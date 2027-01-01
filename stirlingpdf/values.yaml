@@ -14,3 +14,34 @@ traefik:
   ingressRoute:
     enabled: true
     domain: stirlingpdf.intra.soernet.ca
+    issuer: letsencrypt-prod-cluster-issuer
+    issuerKind: ClusterIssuer
+    securityHeaders:
+      enabled: true
+      stsSeconds: 31536000
+      stsIncludeSubdomains: true
+      stsPreload: true
+      contentTypeNosniff: true
+      frameDeny: true
+      referrerPolicy: strict-origin-when-cross-origin
+
+networkPolicy:
+  enabled: true
+  traefikNamespaceSelector:
+    kubernetes.io/metadata.name: traefik
+  traefikPodSelector:
+    app.kubernetes.io/name: traefik
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  extraEgress: []
+
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: 8.13.0
+    pullPolicy: IfNotPresent
+
+validation:
+  enforceHardening: true
+  allowLatestTag: false

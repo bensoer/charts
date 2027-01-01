@@ -1,0 +1,199 @@
+suite: chart validation and security hardening tests
+templates:
+  - validate.yaml
+release:
+  name: librechat
+  namespace: librechat
+tests:
+  - it: passes validation with default hardened values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects sensitive key in librechat.librechat.configEnv
+    set:
+      librechat:
+        librechat:
+          configEnv:
+            JWT_SECRET: "plaintext"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: rejects token key in librechat.librechat.configEnv
+    set:
+      librechat:
+        librechat:
+          configEnv:
+            MCP_GITHUB_TOKEN: "ghp_plaintext"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: rejects numeric (non-string) EMAIL_PORT via schema
+    set:
+      librechat:
+        librechat:
+          configEnv:
+            EMAIL_PORT: 465
+    asserts:
+      - failedTemplate:
+          errorPattern: "got number, want string"
+
+  - it: rejects boolean (non-string) ALLOW_REGISTRATION via schema
+    set:
+      librechat:
+        librechat:
+          configEnv:
+            ALLOW_REGISTRATION: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "got boolean, want string"
+
+  - it: rejects non-numeric string EMAIL_PORT
+    set:
+      librechat:
+        librechat:
+          configEnv:
+            EMAIL_PORT: "smtp"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must be a numeric port string"
+
+  - it: rejects invalid ALLOW_REGISTRATION string value
+    set:
+      librechat:
+        librechat:
+          configEnv:
+            ALLOW_REGISTRATION: "yes"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must be \"true\" or \"false\""
+
+  - it: enforces ALLOW_REGISTRATION=false when enforceHardening is true
+    set:
+      librechat:
+        librechat:
+          configEnv:
+            ALLOW_REGISTRATION: "true"
+    asserts:
+      - failedTemplate:
+          errorPattern: "ALLOW_REGISTRATION must be \"false\""
+
+  - it: allows ALLOW_REGISTRATION=true when enforceHardening is false
+    set:
+      validation:
+        enforceHardening: false
+      librechat:
+        librechat:
+          configEnv:
+            ALLOW_REGISTRATION: "true"
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: fails when credentialsSecret.eso.enabled is false
+    set:
+      credentialsSecret:
+        eso:
+          enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "credentialsSecret.eso.enabled must be true"
+
+  - it: fails when credentialsSecret.eso.data remoteRef lacks leading slash
+    set:
+      credentialsSecret:
+        eso:
+          data:
+            OPENROUTER_KEY: "k3s-homelab/missing-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: fails when subchartSecrets remoteRef lacks leading slash
+    set:
+      credentialsSecret:
+        eso:
+          subchartSecrets:
+            librechat-redis:
+              redis-password: "relative/path"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: fails when credentialsSecret.eso.secretStore.kind is invalid
+    set:
+      credentialsSecret:
+        eso:
+          secretStore:
+            kind: "VaultStore"
+    asserts:
+      - failedTemplate:
+          errorPattern: "value must be one of"
+
+  - it: fails when undeclared field is passed in validation
+    set:
+      validation:
+        unknownFlag: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties"
+
+  - it: fails when cnpgDatabase.instances is float via schema
+    set:
+      cnpgDatabase:
+        instances: 1.5
+    asserts:
+      - failedTemplate:
+          errorPattern: "got number, want integer"
+
+  - it: fails when cnpgDatabase.size is invalid unit via schema
+    set:
+      cnpgDatabase:
+        size: "10GB"
+    asserts:
+      - failedTemplate:
+          errorPattern: "does not match pattern"
+
+  - it: fails when cnpgDatabase.enabled is true and rag postgresql subchart is enabled
+    set:
+      cnpgDatabase:
+        enabled: true
+      librechat:
+        librechat-rag-api:
+          postgresql:
+            enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "librechat-rag-api.postgresql.enabled must be false"
+
+  - it: fails when traefik.ingressRoute.enabled is true and upstream ingress is enabled
+    set:
+      traefik:
+        ingressRoute:
+          enabled: true
+      librechat:
+        ingress:
+          enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "librechat.ingress.enabled must be false"
+
+  - it: fails when image tag is latest and allowLatestTag is false
+    set:
+      librechat:
+        image:
+          tag: "latest"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Mutable image tag 'latest' is disallowed"
+
+  - it: fails when tests.image.pullPolicy is invalid
+    set:
+      tests:
+        image:
+          pullPolicy: "Sometimes"
+    asserts:
+      - failedTemplate:
+          errorPattern: "value must be one of"

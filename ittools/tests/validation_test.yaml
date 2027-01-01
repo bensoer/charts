@@ -1,0 +1,72 @@
+suite: chart validation and type checks
+templates:
+  - validate.yaml
+release:
+  name: ittools
+  namespace: ittools
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects empty ittools.fullnameOverride
+    set:
+      ittools:
+        fullnameOverride: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "minLength"
+
+  - it: rejects non-string ittools.fullnameOverride
+    set:
+      ittools:
+        fullnameOverride: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: "got number, want string"
+
+  - it: rejects non-bool traefik.ingressRoute.enabled
+    set:
+      traefik:
+        ingressRoute:
+          enabled: "true"
+    asserts:
+      - failedTemplate:
+          errorPattern: "got string, want boolean"
+
+  - it: rejects invalid issuerKind
+    set:
+      traefik:
+        ingressRoute:
+          issuerKind: "BadIssuer"
+    asserts:
+      - failedTemplate:
+          errorPattern: "value must be one of"
+
+  - it: rejects empty domain when ingressRoute enabled
+    set:
+      traefik:
+        ingressRoute:
+          domain: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "domain must be a non-empty string"
+
+  - it: rejects invalid tests.image.pullPolicy
+    set:
+      tests:
+        image:
+          pullPolicy: "Maybe"
+    asserts:
+      - failedTemplate:
+          errorPattern: "value must be one of"
+
+  - it: rejects latest tag for tests.image.tag
+    set:
+      tests:
+        image:
+          tag: "latest"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Mutable image tag 'latest' is disallowed"

@@ -1,0 +1,34 @@
+suite: helm test pod tests
+templates:
+  - tests/test-e2e.yaml
+release:
+  name: librechat
+  namespace: librechat
+tests:
+  - it: renders hardened helm test pod when tests.enabled is true
+    asserts:
+      - isKind:
+          of: Pod
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: test
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.securityContext.runAsNonRoot
+          value: true
+      - equal:
+          path: spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.containers[0].securityContext.allowPrivilegeEscalation
+          value: false
+
+  - it: omits test pod when tests.enabled is false
+    set:
+      tests:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

@@ -1,0 +1,102 @@
+suite: chart validation and security hardening tests
+templates:
+  - validate.yaml
+release:
+  name: mcpo
+  namespace: open-webui
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects undeclared top-level field
+    set:
+      badKey: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties"
+
+  - it: rejects string service.port
+    set:
+      service:
+        port: "8000"
+    asserts:
+      - failedTemplate:
+          errorPattern: "got string, want integer"
+
+  - it: rejects mutually exclusive apiKey existingSecret and eso
+    set:
+      mcpo:
+        apiKey:
+          existingSecret: "my-secret"
+          eso:
+            enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "mutually exclusive"
+
+  - it: rejects mutually exclusive configSecret existingName and eso
+    set:
+      configSecret:
+        existingName: "my-config"
+        eso:
+          enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "mutually exclusive"
+
+  - it: rejects configMap.existingName combined with configSecret.eso.enabled
+    set:
+      configMap:
+        existingName: "my-cm"
+      configSecret:
+        eso:
+          enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "cannot be combined"
+
+  - it: rejects apiKey remoteRefKey without leading slash
+    set:
+      mcpo:
+        apiKey:
+          eso:
+            remoteRefKey: "no-leading-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects configSecret remoteRefKey without leading slash
+    set:
+      configSecret:
+        eso:
+          remoteRefKey: "no-leading-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects autoscaling min > max
+    set:
+      autoscaling:
+        minReplicas: 4
+        maxReplicas: 2
+    asserts:
+      - failedTemplate:
+          errorPattern: "minReplicas must be <= autoscaling.maxReplicas"
+
+  - it: enforces serviceAccount.automount=false
+    set:
+      serviceAccount:
+        automount: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "automount must be false"
+
+  - it: rejects latest image tag
+    set:
+      image:
+        tag: "latest"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Mutable image tag 'latest' is disallowed"

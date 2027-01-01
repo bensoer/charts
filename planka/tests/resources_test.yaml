@@ -1,0 +1,68 @@
+suite: planka resources tests
+templates:
+  - eso-planka-credentials.yaml
+  - cnpg-postgres.yaml
+  - ingressroute.yaml
+  - middleware.yaml
+  - networkpolicy.yaml
+  - tests/test-e2e.yaml
+release:
+  name: planka
+  namespace: planka
+tests:
+  - it: renders ExternalSecret and CNPG Cluster
+    asserts:
+      - isKind:
+          of: ExternalSecret
+        template: eso-planka-credentials.yaml
+      - isKind:
+          of: Cluster
+        template: cnpg-postgres.yaml
+
+  - it: renders IngressRoute only by default
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: ingressroute.yaml
+      - hasDocuments:
+          count: 0
+        template: middleware.yaml
+      - hasDocuments:
+          count: 2
+        template: networkpolicy.yaml
+
+  - it: renders Middleware when enabled
+    set:
+      traefik:
+        ingressRoute:
+          securityHeaders:
+            enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: middleware.yaml
+      - equal:
+          path: spec.routes[0].middlewares[0].name
+          value: planka-security-headers
+        template: ingressroute.yaml
+
+  - it: renders NetworkPolicy when enabled
+    set:
+      networkPolicy:
+        enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: networkpolicy.yaml
+
+  - it: renders hardened helm test pod
+    template: tests/test-e2e.yaml
+    asserts:
+      - isKind:
+          of: Pod
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.securityContext.runAsNonRoot
+          value: true

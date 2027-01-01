@@ -1,0 +1,75 @@
+suite: chart validation and security hardening tests
+templates:
+  - validate.yaml
+release:
+  name: planka
+  namespace: planka
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects cnpgDatabase + bundled postgresql conflict
+    set:
+      cnpgDatabase:
+        enabled: true
+      planka:
+        postgresql:
+          enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "planka.postgresql.enabled must be false"
+
+  - it: rejects inline sensitive env key in extraEnv
+    set:
+      planka:
+        extraEnv:
+          - name: SECRET_KEY
+            value: "plaintext"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: rejects non-string extraEnv value
+    set:
+      planka:
+        extraEnv:
+          - name: TRUST_PROXY
+            value: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "got boolean, want string"
+
+  - it: rejects remoteRefKey without leading slash
+    set:
+      credentialsFromESO:
+        keyRemoteRefKey: "no-leading-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects invalid cnpgDatabase.size pattern
+    set:
+      cnpgDatabase:
+        size: "10GB"
+    asserts:
+      - failedTemplate:
+          errorPattern: "does not match pattern"
+
+  - it: rejects latest image tag
+    set:
+      planka:
+        image:
+          tag: "latest"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Mutable image tag 'latest' is disallowed"
+
+  - it: rejects undeclared validation field
+    set:
+      validation:
+        extra: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties"

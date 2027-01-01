@@ -1,0 +1,34 @@
+suite: agent-substrate resources tests
+templates:
+  - eso-credentials-secret.yaml
+  - postgres.yaml
+  - networkpolicy.yaml
+release:
+  name: agent-substrate
+  namespace: agent-substrate
+tests:
+  - it: renders ExternalSecret and CNPG Cluster
+    asserts:
+      - isKind:
+          of: ExternalSecret
+        template: eso-credentials-secret.yaml
+      - isKind:
+          of: Cluster
+        template: postgres.yaml
+
+  - it: renders NetworkPolicy by default and omits when disabled
+    template: networkpolicy.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: NetworkPolicy
+
+  - it: omits NetworkPolicy when disabled
+    template: networkpolicy.yaml
+    set:
+      networkPolicy:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

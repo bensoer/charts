@@ -1,0 +1,75 @@
+suite: chart validation and security hardening tests
+templates:
+  - validate.yaml
+release:
+  name: open-webui
+  namespace: open-webui
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects s3Secret remoteRefKey without leading slash
+    set:
+      s3Secret:
+        eso:
+          s3AccessKeyIdRemoteRefKey: "no-leading-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects openRouterSecret remoteRefKey without leading slash
+    set:
+      openRouterSecret:
+        eso:
+          apiKeyRemoteRefKey: "no-leading-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects webUISecret remoteRefKey without leading slash
+    set:
+      webUISecret:
+        eso:
+          webUISecretRemoteRefKey: "no-leading-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects terminalsSecret remoteRefKey without leading slash
+    set:
+      terminalsSecret:
+        eso:
+          terminalsSecretRemoteRefKey: "no-leading-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects traefik.ingressRoute + upstream ingress conflict
+    set:
+      traefik:
+        ingressRoute:
+          enabled: true
+      open-webui:
+        ingress:
+          enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "open-webui.ingress.enabled must be false"
+
+  - it: rejects invalid cnpgDatabase.size pattern
+    set:
+      cnpgDatabase:
+        size: "10GB"
+    asserts:
+      - failedTemplate:
+          errorPattern: "does not match pattern"
+
+  - it: rejects undeclared validation field
+    set:
+      validation:
+        bogus: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties"

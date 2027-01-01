@@ -1,0 +1,46 @@
+suite: chart validation tests
+templates:
+  - validate.yaml
+release:
+  name: stirlingpdf
+  namespace: stirlingpdf
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects empty traefik domain when enabled
+    set:
+      traefik:
+        ingressRoute:
+          domain: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "domain is required"
+
+  - it: rejects non-boolean persistence.enabled
+    set:
+      stirlingpdf:
+        persistence:
+          enabled: "true"
+    asserts:
+      - failedTemplate:
+          errorPattern: "got string, want boolean"
+
+  - it: rejects undeclared field in validation
+    set:
+      validation:
+        extra: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties"
+
+  - it: rejects latest tag for tests.image.tag
+    set:
+      tests:
+        image:
+          tag: "latest"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Mutable image tag 'latest' is disallowed"

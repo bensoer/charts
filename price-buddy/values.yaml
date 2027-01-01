@@ -7,6 +7,7 @@ replicaCount: 1
 # This sets the container image more information can be found here: https://kubernetes.io/docs/concepts/containers/images/
 image:
   pullPolicy: IfNotPresent
+  tag: ""
 
 # This is for the secrets for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
 imagePullSecrets: []
@@ -19,7 +20,7 @@ serviceAccount:
   # Specifies whether a service account should be created
   create: true
   # Automatically mount a ServiceAccount's API credentials?
-  automount: true
+  automount: false
   # Annotations to add to the service account
   annotations: {}
   # The name of the service account to use.
@@ -179,3 +180,34 @@ traefik:
     domain: pricebuddy.intra.soernet.ca
     issuer: letsencrypt-prod-cluster-issuer
     issuerKind: ClusterIssuer
+    securityHeaders:
+      enabled: false
+      stsSeconds: 31536000
+      stsIncludeSubdomains: true
+      stsPreload: true
+      contentTypeNosniff: true
+      frameDeny: true
+      referrerPolicy: strict-origin-when-cross-origin
+
+networkPolicy:
+  enabled: true
+  traefikNamespaceSelector:
+    kubernetes.io/metadata.name: traefik
+  traefikPodSelector:
+    app.kubernetes.io/name: traefik
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  allowInternetEgress: true
+  extraEgress: []
+
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: 8.13.0
+    pullPolicy: IfNotPresent
+
+validation:
+  enforceHardening: true
+  validateSsmPaths: true
+  allowLatestTag: false

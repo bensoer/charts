@@ -1,0 +1,57 @@
+suite: chart validation and security hardening tests
+templates:
+  - validate.yaml
+release:
+  name: certmanager
+  namespace: cert-manager
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects remoteRefKey without leading slash when ESO enabled
+    set:
+      cloudflareCredentialsFromESO:
+        enabled: true
+        remoteRefKey: "no-leading-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: requires cloudflareCredentialsFromESO when Cloudflare DNS-01 issuer enabled
+    set:
+      issuers:
+        letsEncryptProdWithCloudflareDns01:
+          enabled: true
+      cloudflareCredentialsFromESO:
+        enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "cloudflareCredentialsFromESO.enabled should be true"
+
+  - it: rejects invalid secretStoreRef.kind enum
+    set:
+      cloudflareCredentialsFromESO:
+        secretStoreRef:
+          kind: "InvalidKind"
+    asserts:
+      - failedTemplate:
+          errorPattern: "value must be one of"
+
+  - it: rejects undeclared field in validation
+    set:
+      validation:
+        extra: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties"
+
+  - it: rejects non-boolean issuers.clusterSelfSigned.enabled
+    set:
+      issuers:
+        clusterSelfSigned:
+          enabled: "yes"
+    asserts:
+      - failedTemplate:
+          errorPattern: "got string, want boolean"

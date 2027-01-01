@@ -77,6 +77,8 @@ cnpgDatabase:
   storageClass: synology-nas-csi-iscsi-retain
   size: 10Gi
   instances: 1
+  tls:
+    enabled: true
 
 credentialsSecret:
   eso:
@@ -90,4 +92,24 @@ credentialsSecret:
       AWS_REGION: /k3s-homelab/agent-substrate/s3/region
       AWS_BUCKET_NAME: /k3s-homelab/agent-substrate/s3/bucket
       AWS_ENDPOINT_URL: /k3s-homelab/agent-substrate/s3/endpoint_url
+
+networkPolicy:
+  enabled: true
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  cnpgOperatorNamespaceSelector:
+    kubernetes.io/metadata.name: cnpg-operator
+  extraEgress: []
+
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: 8.13.0
+    pullPolicy: IfNotPresent
+
+validation:
+  enforceHardening: true
+  validateSsmPaths: true
+  allowLatestTag: false
 

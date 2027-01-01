@@ -24,6 +24,8 @@ kaneo:
         value: "465"
       - name: SMTP_SECURE
         value: "true"
+      - name: PGSSLMODE
+        value: "require"
       - name: SMTP_FROM
         value: support@projectterris.com
 
@@ -52,6 +54,8 @@ cnpgDatabase:
   storageClass: synology-nas-csi-iscsi-retain
   size: 10Gi
   instances: 1
+  tls:
+    enabled: true
 
 traefik:
   ingressRoute:
@@ -59,6 +63,39 @@ traefik:
     domain: kaneo.intra.soernet.ca
     issuer: letsencrypt-prod-cluster-issuer
     issuerKind: ClusterIssuer
+    securityHeaders:
+      enabled: false
+      stsSeconds: 31536000
+      stsIncludeSubdomains: true
+      stsPreload: true
+      contentTypeNosniff: true
+      frameDeny: true
+      referrerPolicy: strict-origin-when-cross-origin
+
+networkPolicy:
+  enabled: true
+  traefikNamespaceSelector:
+    kubernetes.io/metadata.name: traefik
+  traefikPodSelector:
+    app.kubernetes.io/name: traefik
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  cnpgOperatorNamespaceSelector:
+    kubernetes.io/metadata.name: cnpg-operator
+  allowInternetEgress: true
+  extraEgress: []
+
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: 8.13.0
+    pullPolicy: IfNotPresent
+
+validation:
+  enforceHardening: true
+  validateSsmPaths: true
+  allowLatestTag: false
 
 authSecret:
   eso:

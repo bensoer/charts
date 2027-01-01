@@ -1,0 +1,15 @@
+{{- if .Values.traefik.ingressRoute.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: stirlingpdf-cert
+  namespace: {{ .Release.Namespace }}
+spec:
+  commonName: {{ .Values.traefik.ingressRoute.domain }}
+  secretName: stirlingpdf-cert
+  dnsNames:
+    - {{ .Values.traefik.ingressRoute.domain }}
+  issuerRef:
+    kind: {{ .Values.traefik.ingressRoute.issuerKind }}
+    name: {{ .Values.traefik.ingressRoute.issuer }}
+{{- end }}
