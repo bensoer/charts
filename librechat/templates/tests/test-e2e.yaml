@@ -1,0 +1,73 @@
+{{- if .Values.tests.enabled }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "librechat.fullname" . }}-e2e-test"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    helm.sh/chart: {{ include "librechat.chart" . }}
+    app.kubernetes.io/name: {{ include "librechat.name" . }}-test
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    {{- if .Chart.AppVersion }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    {{- end }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/component: helm-test
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 100
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: test-librechat
+      image: "{{ .Values.tests.image.repository }}:{{ .Values.tests.image.tag }}"
+      imagePullPolicy: {{ .Values.tests.image.pullPolicy }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      command:
+        - /bin/sh
+        - -eu
+        - -c
+        - |
+          BASE_URL="http://{{ include "librechat.upstreamServiceName" . }}:3080"
+
+          echo "1. Checking /health returns HTTP 200..."
+          HEALTH_STATUS=$(curl -sS --retry 5 --retry-delay 2 --retry-connrefused \
+            -o /tmp/health.txt -w '%{http_code}' --max-time 10 "${BASE_URL}/health")
+          cat /tmp/health.txt && echo ""
+          test "${HEALTH_STATUS}" = "200"
+
+          echo "2. Checking /api/config returns HTTP 200 and registrationEnabled is false..."
+          CONFIG_STATUS=$(curl -sS -o /tmp/config.json -w '%{http_code}' --max-time 10 "${BASE_URL}/api/config")
+          test "${CONFIG_STATUS}" = "200"
+          {{- if and .Values.librechat.librechat .Values.librechat.librechat.configEnv (eq (default "" .Values.librechat.librechat.configEnv.ALLOW_REGISTRATION) "false") }}
+          grep -q '"registrationEnabled":false' /tmp/config.json
+          {{- end }}
+
+          echo "All LibreChat runtime checks passed!"
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          memory: 64Mi
+  volumes:
+    - name: tmp
+      emptyDir:
+        sizeLimit: 16Mi
+{{- end }}
