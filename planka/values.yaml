@@ -19,8 +19,6 @@ planka:
   existingDburlSecret: planka-cluster-app
 
   extraEnv:
-    - name: TRUST_PROXY
-      value: "true"
     - name: PGSSLMODE
       value: "require"
 
