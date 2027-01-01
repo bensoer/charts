@@ -1,0 +1,91 @@
+suite: chart validation and security hardening tests
+templates:
+  - validate.yaml
+release:
+  name: kaneo
+  namespace: kaneo
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects cnpgDatabase + bundled postgresql conflict
+    set:
+      cnpgDatabase:
+        enabled: true
+      kaneo:
+        postgresql:
+          enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "kaneo.postgresql.enabled must be false"
+
+  - it: rejects inline sensitive env key in extraEnv
+    set:
+      kaneo:
+        kaneo:
+          extraEnv:
+            - name: SMTP_PASSWORD
+              value: "plaintext"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Sensitive key"
+
+  - it: rejects non-string extraEnv value
+    set:
+      kaneo:
+        kaneo:
+          extraEnv:
+            - name: SMTP_PORT
+              value: 465
+    asserts:
+      - failedTemplate:
+          errorPattern: "got number, want string"
+
+  - it: rejects boolean disableRegistration
+    set:
+      kaneo:
+        kaneo:
+          env:
+            disableRegistration: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "got boolean, want string"
+
+  - it: enforces disableRegistration=true when enforceHardening is true
+    set:
+      kaneo:
+        kaneo:
+          env:
+            disableRegistration: "false"
+    asserts:
+      - failedTemplate:
+          errorPattern: "disableRegistration must be \"true\""
+
+  - it: rejects authSecret remoteRefKey without leading slash
+    set:
+      authSecret:
+        eso:
+          remoteRefKey: "no-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects credentialsSecret remoteRefKey without leading slash
+    set:
+      credentialsSecret:
+        eso:
+          data:
+            SMTP_PASSWORD: "no-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects undeclared validation field
+    set:
+      validation:
+        bogus: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties"
