@@ -1,0 +1,57 @@
+suite: mcpo resources tests
+templates:
+  - deployment.yaml
+  - eso-api-key-secret.yaml
+  - eso-config-secret.yaml
+  - networkpolicy.yaml
+  - tests/test-e2e.yaml
+release:
+  name: mcpo
+  namespace: open-webui
+tests:
+  - it: renders Deployment with automountServiceAccountToken=false
+    template: deployment.yaml
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+
+  - it: renders both ExternalSecrets by default
+    asserts:
+      - isKind:
+          of: ExternalSecret
+        template: eso-api-key-secret.yaml
+      - isKind:
+          of: ExternalSecret
+        template: eso-config-secret.yaml
+
+  - it: omits NetworkPolicy by default and renders when enabled
+    template: networkpolicy.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders NetworkPolicy when enabled
+    template: networkpolicy.yaml
+    set:
+      networkPolicy:
+        enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: NetworkPolicy
+
+  - it: renders hardened helm test pod
+    template: tests/test-e2e.yaml
+    asserts:
+      - isKind:
+          of: Pod
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.securityContext.runAsNonRoot
+          value: true
