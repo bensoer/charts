@@ -43,6 +43,8 @@
           "properties": {
             "enabled": { "type": "boolean" },
             "domain": { "type": "string" },
+            "issuer": { "type": "string" },
+            "issuerKind": { "type": "string", "enum": ["ClusterIssuer", "Issuer"] },
             "securityHeaders": {
               "type": "object",
               "additionalProperties": false,

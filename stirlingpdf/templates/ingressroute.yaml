@@ -7,7 +7,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
 spec:
   entryPoints:
-    - web
+    - websecure
   routes:
   - kind: Rule
     # Rule on the Host
@@ -35,18 +35,6 @@ spec:
         flushInterval: 1ms
       scheme: http
       weight: 10
-  # tls:
-  #   # Generate a TLS certificate using a certificate resolver
-  #   certResolver: foo
-  #   domains:
-  #   - main: example.net
-  #     sans:
-  #     - a.example.net
-  #     - b.example.net
-  #   # Customize the TLS options
-  #   options:
-  #     name: opt
-  #     namespace: apps
-  #   # Add a TLS certificate from a Kubernetes Secret
-  #   secretName: supersecret
+  tls:
+    secretName: stirlingpdf-cert
 {{- end }}
