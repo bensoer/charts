@@ -5,6 +5,7 @@ templates:
   - certificate.yaml
   - middleware.yaml
   - networkpolicy.yaml
+  - percona-mysql.yaml
   - tests/test-e2e.yaml
 release:
   name: price-buddy
@@ -57,6 +58,28 @@ tests:
       - hasDocuments:
           count: 1
         template: networkpolicy.yaml
+
+  - it: renders hardened PerconaXtraDBCluster when enabled
+    template: percona-mysql.yaml
+    set:
+      perconaMySQLDatabase:
+        enabled: true
+        sslSecretName: price-buddy-ssl
+    asserts:
+      - isKind:
+          of: PerconaXtraDBCluster
+      - equal:
+          path: spec.users[0].withGrantOption
+          value: false
+      - equal:
+          path: spec.sslSecretName
+          value: price-buddy-ssl
+      - equal:
+          path: spec.pxc.resources.limits.memory
+          value: "1Gi"
+      - matchRegex:
+          path: spec.pxc.configuration
+          pattern: "core_file=OFF"
 
   - it: renders hardened helm test pod
     template: tests/test-e2e.yaml
