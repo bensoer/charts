@@ -1,0 +1,77 @@
+suite: chart validation and security hardening tests
+templates:
+  - validate.yaml
+release:
+  name: gogs
+  namespace: gogs
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects undeclared top-level property
+    set:
+      badKey: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties"
+
+  - it: rejects invalid persistence.accessMode
+    set:
+      persistence:
+        accessMode: "InvalidMode"
+    asserts:
+      - failedTemplate:
+          errorPattern: "value must be one of"
+
+  - it: rejects invalid persistence.size pattern
+    set:
+      persistence:
+        size: "50GB"
+    asserts:
+      - failedTemplate:
+          errorPattern: "does not match pattern"
+
+  - it: rejects string service.port
+    set:
+      service:
+        port: "8080"
+    asserts:
+      - failedTemplate:
+          errorPattern: "got string, want integer"
+
+  - it: rejects remoteRefKey without leading slash
+    set:
+      secretKey:
+        eso:
+          remoteRefKey: "no-leading-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: enforces serviceAccount.automount=false
+    set:
+      serviceAccount:
+        automount: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "automount must be false"
+
+  - it: rejects autoscaling min > max
+    set:
+      autoscaling:
+        enabled: true
+        minReplicas: 3
+        maxReplicas: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: "minReplicas must be <= autoscaling.maxReplicas"
+
+  - it: rejects latest image tag
+    set:
+      image:
+        tag: "latest"
+    asserts:
+      - failedTemplate:
+          errorPattern: "Mutable image tag 'latest' is disallowed"

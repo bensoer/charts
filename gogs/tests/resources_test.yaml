@@ -1,0 +1,44 @@
+suite: gogs resources tests
+templates:
+  - deployment.yaml
+  - eso-secret-key.yaml
+  - postgres.yaml
+  - pvc.yaml
+  - networkpolicy.yaml
+  - tests/test-e2e.yaml
+release:
+  name: gogs
+  namespace: gogs
+tests:
+  - it: renders ExternalSecret and CNPG Cluster
+    asserts:
+      - isKind:
+          of: ExternalSecret
+        template: eso-secret-key.yaml
+      - isKind:
+          of: Cluster
+        template: postgres.yaml
+      - isKind:
+          of: PersistentVolumeClaim
+        template: pvc.yaml
+
+  - it: renders NetworkPolicy pair when enabled
+    set:
+      networkPolicy:
+        enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+        template: networkpolicy.yaml
+
+  - it: renders hardened helm test pod
+    template: tests/test-e2e.yaml
+    asserts:
+      - isKind:
+          of: Pod
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.securityContext.runAsNonRoot
+          value: true
