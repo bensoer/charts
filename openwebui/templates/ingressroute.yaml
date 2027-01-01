@@ -18,6 +18,11 @@ spec:
       tracing: true
     # Set a priority
     priority: 10
+    {{- if and .Values.traefik.ingressRoute.securityHeaders .Values.traefik.ingressRoute.securityHeaders.enabled }}
+    middlewares:
+      - name: {{ include "openwebui.fullname" . }}-security-headers
+        namespace: {{ .Release.Namespace }}
+    {{- end }}
     services:
     # Target a Kubernetes Support
     - name: open-webui

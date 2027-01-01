@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "OpenWebUI Wrapper Helm Chart Values",
+  "type": "object",
+  "required": [
+    "open-webui",
+    "cnpgDatabase",
+    "traefik",
+    "s3Secret",
+    "openRouterSecret",
+    "webUISecret",
+    "terminalsSecret",
+    "networkPolicy",
+    "tests",
+    "validation"
+  ],
+  "properties": {
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "open-webui": {
+      "type": "object",
+      "properties": {
+        "ingress": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "cnpgDatabase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "storageClass", "size", "instances"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "storageClass": { "type": "string", "minLength": 1 },
+        "size": { "type": "string", "pattern": "^[0-9]+(Gi|Mi|Ti)$" },
+        "instances": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "traefik": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ingressRoute"],
+      "properties": {
+        "ingressRoute": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "domain": { "type": "string" },
+            "issuer": { "type": "string" },
+            "issuerKind": { "type": "string", "enum": ["ClusterIssuer", "Issuer"] },
+            "securityHeaders": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "stsSeconds": { "type": "integer", "minimum": 0 },
+                "stsIncludeSubdomains": { "type": "boolean" },
+                "stsPreload": { "type": "boolean" },
+                "contentTypeNosniff": { "type": "boolean" },
+                "frameDeny": { "type": "boolean" },
+                "referrerPolicy": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "s3Secret": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eso"],
+      "properties": {
+        "eso": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "secretStore"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "secretStore": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "kind"],
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "kind": { "type": "string", "enum": ["ClusterSecretStore", "SecretStore"] }
+              }
+            },
+            "s3AccessKeyIdRemoteRefKey": { "type": "string", "minLength": 1 },
+            "s3SecretAccessKeyIdRemoteRefKey": { "type": "string", "minLength": 1 },
+            "s3RegionNameRemoteRefKey": { "type": "string", "minLength": 1 },
+            "s3BucketNameRemoteRefKey": { "type": "string", "minLength": 1 },
+            "s3EndpointUrlRemoteRefKey": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "openRouterSecret": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eso"],
+      "properties": {
+        "eso": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "secretStore", "apiKeyRemoteRefKey"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "secretStore": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "kind"],
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "kind": { "type": "string", "enum": ["ClusterSecretStore", "SecretStore"] }
+              }
+            },
+            "apiKeyRemoteRefKey": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "webUISecret": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eso"],
+      "properties": {
+        "eso": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "secretStore", "webUISecretRemoteRefKey"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "secretStore": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "kind"],
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "kind": { "type": "string", "enum": ["ClusterSecretStore", "SecretStore"] }
+              }
+            },
+            "webUISecretRemoteRefKey": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "terminalsSecret": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eso"],
+      "properties": {
+        "eso": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "secretStore", "terminalsSecretRemoteRefKey"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "secretStore": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "kind"],
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "kind": { "type": "string", "enum": ["ClusterSecretStore", "SecretStore"] }
+              }
+            },
+            "terminalsSecretRemoteRefKey": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "traefikNamespaceSelector": { "type": "object", "additionalProperties": { "type": "string" } },
+        "traefikPodSelector": { "type": "object", "additionalProperties": { "type": "string" } },
+        "dnsNamespaceSelector": { "type": "object", "additionalProperties": { "type": "string" } },
+        "cnpgOperatorNamespaceSelector": { "type": "object", "additionalProperties": { "type": "string" } },
+        "allowInternetEgress": { "type": "boolean" },
+        "extraEgress": { "type": "array" }
+      }
+    },
+    "tests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "image"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repository", "tag", "pullPolicy"],
+          "properties": {
+            "repository": { "type": "string", "minLength": 1 },
+            "tag": { "type": "string", "minLength": 1 },
+            "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
+          }
+        }
+      }
+    },
+    "validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enforceHardening", "validateSsmPaths", "allowLatestTag"],
+      "properties": {
+        "enforceHardening": { "type": "boolean" },
+        "validateSsmPaths": { "type": "boolean" },
+        "allowLatestTag": { "type": "boolean" }
+      }
+    }
+  }
+}
