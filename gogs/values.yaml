@@ -22,7 +22,7 @@ serviceAccount:
   # Specifies whether a service account should be created.
   create: true
   # Automatically mount a ServiceAccount's API credentials?
-  automount: true
+  automount: false
   # Annotations to add to the service account.
   annotations: {}
   # The name of the service account to use.
@@ -139,3 +139,23 @@ secretKey:
       name: aws-use1-parameter-store-cluster-secret-store
       kind: ClusterSecretStore
     remoteRefKey: /k3s-homelab/gogs/credentials/secret_key
+
+networkPolicy:
+  enabled: false
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  cnpgOperatorNamespaceSelector:
+    kubernetes.io/metadata.name: cnpg-operator
+  extraEgress: []
+
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: 8.13.0
+    pullPolicy: IfNotPresent
+
+validation:
+  enforceHardening: true
+  validateSsmPaths: true
+  allowLatestTag: false
