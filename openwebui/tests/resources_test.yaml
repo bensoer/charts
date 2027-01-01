@@ -1,0 +1,80 @@
+suite: openwebui resources tests
+templates:
+  - eso-openrouter-secret.yaml
+  - eso-openwebui-secret.yaml
+  - eso-s3-secret.yaml
+  - eso-terminals-secret.yaml
+  - postgres.yaml
+  - ingressroute.yaml
+  - certificate.yaml
+  - middleware.yaml
+  - networkpolicy.yaml
+  - tests/test-e2e.yaml
+release:
+  name: open-webui
+  namespace: open-webui
+tests:
+  - it: renders all 4 ExternalSecrets and CNPG Cluster
+    asserts:
+      - isKind:
+          of: ExternalSecret
+        template: eso-openrouter-secret.yaml
+      - isKind:
+          of: ExternalSecret
+        template: eso-openwebui-secret.yaml
+      - isKind:
+          of: ExternalSecret
+        template: eso-s3-secret.yaml
+      - isKind:
+          of: ExternalSecret
+        template: eso-terminals-secret.yaml
+      - isKind:
+          of: Cluster
+        template: postgres.yaml
+
+  - it: renders IngressRoute and Certificate by default
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: ingressroute.yaml
+      - hasDocuments:
+          count: 1
+        template: certificate.yaml
+      - hasDocuments:
+          count: 0
+        template: middleware.yaml
+      - hasDocuments:
+          count: 0
+        template: networkpolicy.yaml
+
+  - it: renders Middleware when enabled
+    set:
+      traefik:
+        ingressRoute:
+          securityHeaders:
+            enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: middleware.yaml
+
+  - it: renders NetworkPolicy when enabled
+    set:
+      networkPolicy:
+        enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: networkpolicy.yaml
+
+  - it: renders hardened helm test pod
+    template: tests/test-e2e.yaml
+    asserts:
+      - isKind:
+          of: Pod
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.securityContext.runAsNonRoot
+          value: true
