@@ -16,9 +16,9 @@ spec:
   ingress:
     - ports:
         - protocol: TCP
-          port: {{ int .Values.service.port }}
+          port: 3000
         - protocol: TCP
-          port: {{ int .Values.service.sshPort }}
+          port: 2222
   egress:
     - to:
         - namespaceSelector:

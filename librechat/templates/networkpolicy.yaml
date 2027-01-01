@@ -43,25 +43,33 @@ spec:
         - protocol: TCP
           port: 53
     - to:
-        - podSelector: {}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mongodb
       ports:
         - protocol: TCP
           port: 27017
-        - protocol: TCP
-          port: 6379
-        - protocol: TCP
-          port: 7700
-        - protocol: TCP
-          port: 8000
-    {{- if .Values.cnpgDatabase.enabled }}
     - to:
         - podSelector:
             matchLabels:
-              cnpg.io/cluster: librechat-rag-cluster
+              app.kubernetes.io/name: redis
       ports:
         - protocol: TCP
-          port: 5432
-    {{- end }}
+          port: 6379
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: meilisearch
+      ports:
+        - protocol: TCP
+          port: 7700
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: librechat-librechat-rag-api-rag
+      ports:
+        - protocol: TCP
+          port: 8000
     {{- if .Values.networkPolicy.allowInternetEgress }}
     - ports:
         - protocol: TCP
@@ -93,7 +101,9 @@ spec:
     - Ingress
   ingress:
     - from:
-        - podSelector: {}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: librechat-librechat-rag-api-rag
       ports:
         - protocol: TCP
           port: 5432

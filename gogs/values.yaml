@@ -132,6 +132,8 @@ cnpgDatabase:
   storageClass: synology-nas-csi-iscsi-retain
   size: 10Gi
   instances: 1
+  tls:
+    enabled: true
 
 secretKey:
   eso:
@@ -141,7 +143,7 @@ secretKey:
     remoteRefKey: /k3s-homelab/gogs/credentials/secret_key
 
 networkPolicy:
-  enabled: false
+  enabled: true
   dnsNamespaceSelector:
     kubernetes.io/metadata.name: kube-system
   cnpgOperatorNamespaceSelector:

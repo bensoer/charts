@@ -21,6 +21,8 @@ planka:
   extraEnv:
     - name: TRUST_PROXY
       value: "true"
+    - name: PGSSLMODE
+      value: "require"
 
   
 credentialsFromESO:
@@ -38,6 +40,8 @@ cnpgDatabase:
   storageClass: synology-nas-csi-iscsi-retain
   size: 10Gi
   instances: 1
+  tls:
+    enabled: true
 
 traefik:
   ingressRoute:
@@ -53,7 +57,7 @@ traefik:
       referrerPolicy: strict-origin-when-cross-origin
 
 networkPolicy:
-  enabled: false
+  enabled: true
   traefikNamespaceSelector:
     kubernetes.io/metadata.name: traefik
   traefikPodSelector:

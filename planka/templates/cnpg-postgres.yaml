@@ -12,6 +12,13 @@ spec:
       database: planka
       owner: planka
 
+  {{- if and .Values.cnpgDatabase.tls .Values.cnpgDatabase.tls.enabled }}
+  postgresql:
+    pg_hba:
+      - hostssl all all all scram-sha-256
+      - hostnossl all all all reject
+  {{- end }}
+
   storage:
     size: {{ .Values.cnpgDatabase.size }}
     storageClass: {{ .Values.cnpgDatabase.storageClass }}

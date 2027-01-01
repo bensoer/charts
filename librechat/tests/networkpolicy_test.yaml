@@ -5,15 +5,15 @@ release:
   name: librechat
   namespace: librechat
 tests:
-  - it: renders no NetworkPolicy by default (safe rollout)
+  - it: omits NetworkPolicy when disabled
+    set:
+      networkPolicy:
+        enabled: false
     asserts:
       - hasDocuments:
           count: 0
 
-  - it: renders app and cnpg NetworkPolicies when enabled
-    set:
-      networkPolicy:
-        enabled: true
+  - it: renders app and cnpg NetworkPolicies by default
     asserts:
       - hasDocuments:
           count: 2

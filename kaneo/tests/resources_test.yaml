@@ -23,6 +23,10 @@ tests:
       - isKind:
           of: Cluster
         template: postgres.yaml
+      - contains:
+          path: spec.postgresql.pg_hba
+          content: hostnossl all all all reject
+        template: postgres.yaml
 
   - it: renders IngressRoute and Certificate by default
     asserts:
@@ -36,7 +40,7 @@ tests:
           count: 0
         template: middleware.yaml
       - hasDocuments:
-          count: 0
+          count: 2
         template: networkpolicy.yaml
 
   - it: renders Middleware when enabled
@@ -60,7 +64,7 @@ tests:
         enabled: true
     asserts:
       - hasDocuments:
-          count: 1
+          count: 2
         template: networkpolicy.yaml
 
   - it: renders hardened helm test pod

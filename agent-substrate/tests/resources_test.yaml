@@ -16,19 +16,19 @@ tests:
           of: Cluster
         template: postgres.yaml
 
-  - it: omits NetworkPolicy by default and renders when enabled
+  - it: renders NetworkPolicy by default and omits when disabled
     template: networkpolicy.yaml
-    asserts:
-      - hasDocuments:
-          count: 0
-
-  - it: renders NetworkPolicy when enabled
-    template: networkpolicy.yaml
-    set:
-      networkPolicy:
-        enabled: true
     asserts:
       - hasDocuments:
           count: 1
       - isKind:
           of: NetworkPolicy
+
+  - it: omits NetworkPolicy when disabled
+    template: networkpolicy.yaml
+    set:
+      networkPolicy:
+        enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0

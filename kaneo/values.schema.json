@@ -63,7 +63,14 @@
         "enabled": { "type": "boolean" },
         "storageClass": { "type": "string", "minLength": 1 },
         "size": { "type": "string", "pattern": "^[0-9]+(Gi|Mi|Ti)$" },
-        "instances": { "type": "integer", "minimum": 1 }
+        "instances": { "type": "integer", "minimum": 1 },
+        "tls": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" }
+          }
+        }
       }
     },
     "traefik": {

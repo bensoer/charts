@@ -594,6 +594,8 @@ librechat:
           secretKeyRef:
             name: librechat-rag-cluster-app
             key: username
+      - name: PGSSLMODE
+        value: "require"
       # POSTGRES_PASSWORD is injected by the rag chart from the same cnpg
       # Secret via postgresql.auth.existingSecret above
 
@@ -695,6 +697,8 @@ cnpgDatabase:
   storageClass: synology-nas-csi-iscsi-retain
   size: 10Gi
   instances: 1
+  tls:
+    enabled: true
 
 traefik:
   ingressRoute:
@@ -712,7 +716,7 @@ traefik:
       referrerPolicy: strict-origin-when-cross-origin
 
 networkPolicy:
-  enabled: false
+  enabled: true
   traefikNamespaceSelector:
     kubernetes.io/metadata.name: traefik
   traefikPodSelector:

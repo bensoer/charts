@@ -28,7 +28,7 @@ tests:
           count: 0
         template: middleware.yaml
       - hasDocuments:
-          count: 0
+          count: 2
         template: networkpolicy.yaml
 
   - it: renders Middleware when enabled
@@ -52,7 +52,7 @@ tests:
         enabled: true
     asserts:
       - hasDocuments:
-          count: 1
+          count: 2
         template: networkpolicy.yaml
 
   - it: renders hardened helm test pod

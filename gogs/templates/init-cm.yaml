@@ -154,7 +154,7 @@ data:
     ; For "postgres" only
     SCHEMA = public
     ; For "postgres" only, either "disable", "require" or "verify-full".
-    SSL_MODE = disable
+    SSL_MODE = {{ ternary "require" "disable" (and .Values.cnpgDatabase.enabled .Values.cnpgDatabase.tls.enabled) }}
     ; For "sqlite3" only, make sure to use absolute path.
     PATH = data/gogs.db
     ; The maximum open connections of the pool.

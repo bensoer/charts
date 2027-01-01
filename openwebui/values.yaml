@@ -575,6 +575,7 @@ open-webui:
   # -- Env vars added to the Open WebUI deployment. Most up-to-date environment variables can be found here: https://docs.openwebui.com/getting-started/env-configuration. Variables can be defined as list or map style.
   extraEnvVars:
     WEBUI_URL: https://openwebui.intra.soernet.ca
+    PGSSLMODE: "require"
 
     TERMINALS_API_KEY:
       valueFrom:
@@ -902,6 +903,8 @@ cnpgDatabase:
   storageClass: synology-nas-csi-iscsi-retain
   size: 10Gi
   instances: 1
+  tls:
+    enabled: true
 
 traefik:
   ingressRoute:
@@ -957,7 +960,7 @@ terminalsSecret:
     terminalsSecretRemoteRefKey: /k3s-homelab/openwebui/terminals_secret
 
 networkPolicy:
-  enabled: false
+  enabled: true
   traefikNamespaceSelector:
     kubernetes.io/metadata.name: traefik
   traefikPodSelector:

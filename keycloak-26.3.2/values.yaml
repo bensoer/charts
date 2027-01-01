@@ -5,6 +5,8 @@ cnpgDatabase:
   storageClass: synology-nas-csi-iscsi-retain
   size: 1Gi
   instances: 1
+  tls:
+    enabled: true
 
 adminCredentials:
   explicite:
@@ -37,7 +39,7 @@ service:
   port: 8080
 
 networkPolicy:
-  enabled: false
+  enabled: true
   traefikNamespaceSelector:
     kubernetes.io/metadata.name: traefik
   traefikPodSelector:
