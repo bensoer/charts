@@ -1,0 +1,35 @@
+suite: traefik and cert-manager tests
+templates:
+  - ingressroute.yaml
+  - certificate.yaml
+  - middleware.yaml
+release:
+  name: bentopdf
+  namespace: bentopdf
+tests:
+  - it: renders IngressRoute and Certificate by default
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: ingressroute.yaml
+      - hasDocuments:
+          count: 1
+        template: certificate.yaml
+      - hasDocuments:
+          count: 0
+        template: middleware.yaml
+
+  - it: renders Middleware when securityHeaders enabled
+    set:
+      traefik:
+        ingressRoute:
+          securityHeaders:
+            enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+        template: middleware.yaml
+      - equal:
+          path: spec.routes[0].middlewares[0].name
+          value: bentopdf-security-headers
+        template: ingressroute.yaml
