@@ -130,3 +130,24 @@ volumeMounts: []
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+networkPolicy:
+  enabled: false
+  dnsNamespaceSelector:
+    kubernetes.io/metadata.name: kube-system
+  allowedClientPodSelector:
+    app.kubernetes.io/name: open-webui
+  allowInternetEgress: true
+  extraEgress: []
+
+tests:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: 8.13.0
+    pullPolicy: IfNotPresent
+
+validation:
+  enforceHardening: true
+  validateSsmPaths: true
+  allowLatestTag: false
