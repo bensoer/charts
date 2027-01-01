@@ -75,8 +75,13 @@ tests:
           path: spec.sslSecretName
           value: price-buddy-ssl
       - equal:
+          path: spec.pxc.resources.requests.memory
+          value: "1Gi"
+      - equal:
           path: spec.pxc.resources.limits.memory
           value: "1Gi"
+      - isNull:
+          path: spec.pxc.resources.limits.cpu
       - matchRegex:
           path: spec.pxc.configuration
           pattern: "core_file=OFF"
