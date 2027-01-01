@@ -17,11 +17,6 @@ spec:
     size: 1
     image: percona/percona-xtradb-cluster:8.0.42-33.1
     autoRecovery: true
-    {{- if .Values.perconaMySQLDatabase.disableCoreDumps }}
-    configuration: |
-      [mysqld]
-      core_file=OFF
-    {{- end }}
     {{- with .Values.perconaMySQLDatabase.resources }}
     resources:
       {{- toYaml . | nindent 6 }}

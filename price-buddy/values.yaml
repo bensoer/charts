@@ -162,7 +162,6 @@ perconaMySQLDatabase:
   accessMode: ReadWriteOnce
   size: 10Gi
   withGrantOption: false
-  disableCoreDumps: true
   sslSecretName: ""
   sslInternalSecretName: ""
   resources:

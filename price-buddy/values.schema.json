@@ -114,7 +114,6 @@
         "accessMode": { "type": "string", "enum": ["ReadWriteOnce", "ReadOnlyMany", "ReadWriteMany"] },
         "size": { "type": "string", "pattern": "^[0-9]+(Gi|Mi|Ti)$" },
         "withGrantOption": { "type": "boolean" },
-        "disableCoreDumps": { "type": "boolean" },
         "sslSecretName": { "type": "string" },
         "sslInternalSecretName": { "type": "string" },
         "resources": { "type": "object" }
