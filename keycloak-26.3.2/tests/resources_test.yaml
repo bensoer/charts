@@ -1,0 +1,55 @@
+suite: keycloak resources tests
+templates:
+  - eso-bootstrap-credentials.yaml
+  - postgres.yaml
+  - keycloak.yaml
+  - certificate.yaml
+  - networkpolicy.yaml
+  - tests/test-e2e.yaml
+release:
+  name: keycloak
+  namespace: keycloak
+tests:
+  - it: renders ExternalSecret, CNPG Cluster, StatefulSet, and Certificate
+    asserts:
+      - isKind:
+          of: ExternalSecret
+        template: eso-bootstrap-credentials.yaml
+      - isKind:
+          of: Cluster
+        template: postgres.yaml
+      - isKind:
+          of: StatefulSet
+        template: keycloak.yaml
+      - isKind:
+          of: Certificate
+        template: certificate.yaml
+
+  - it: omits NetworkPolicy by default and renders when enabled
+    template: networkpolicy.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders NetworkPolicy when enabled
+    template: networkpolicy.yaml
+    set:
+      networkPolicy:
+        enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: NetworkPolicy
+
+  - it: renders hardened helm test pod
+    template: tests/test-e2e.yaml
+    asserts:
+      - isKind:
+          of: Pod
+      - equal:
+          path: spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.securityContext.runAsNonRoot
+          value: true

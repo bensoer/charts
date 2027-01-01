@@ -1,0 +1,76 @@
+suite: chart validation and security hardening tests
+templates:
+  - validate.yaml
+release:
+  name: keycloak
+  namespace: keycloak
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects zero credential modes enabled
+    set:
+      adminCredentials:
+        eso:
+          enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "Exactly one of adminCredentials"
+
+  - it: rejects multiple credential modes enabled
+    set:
+      adminCredentials:
+        eso:
+          enabled: true
+        existingSecret:
+          enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "Exactly one of adminCredentials"
+
+  - it: forbids explicite inline credentials when enforceHardening is true
+    set:
+      adminCredentials:
+        eso:
+          enabled: false
+        explicite:
+          enabled: true
+          username: "admin"
+          password: "secret"
+    asserts:
+      - failedTemplate:
+          errorPattern: "explicite.enabled is disallowed"
+
+  - it: rejects usernameRemoteRefKey without leading slash
+    set:
+      adminCredentials:
+        eso:
+          usernameRemoteRefKey: "no-leading-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: rejects string service.port
+    set:
+      service:
+        port: "8080"
+    asserts:
+      - failedTemplate:
+          errorPattern: "got string, want integer"
+
+  - it: rejects invalid cnpgDatabase.size pattern
+    set:
+      cnpgDatabase:
+        size: "1GB"
+    asserts:
+      - failedTemplate:
+          errorPattern: "does not match pattern"
+
+  - it: rejects undeclared top-level field
+    set:
+      badKey: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties"
