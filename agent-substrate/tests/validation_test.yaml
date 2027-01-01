@@ -1,0 +1,54 @@
+suite: chart validation and security hardening tests
+templates:
+  - validate.yaml
+release:
+  name: agent-substrate
+  namespace: agent-substrate
+tests:
+  - it: passes validation with default values
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: rejects remoteRef key without leading slash
+    set:
+      credentialsSecret:
+        eso:
+          data:
+            AWS_ACCESS_KEY_ID: "no-leading-slash"
+    asserts:
+      - failedTemplate:
+          errorPattern: "must start with '/'"
+
+  - it: enforces credentialsSecret.eso.enabled when enforceHardening is true
+    set:
+      credentialsSecret:
+        eso:
+          enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "credentialsSecret.eso.enabled must be true"
+
+  - it: rejects invalid cnpgDatabase.size pattern
+    set:
+      cnpgDatabase:
+        size: "10GB"
+    asserts:
+      - failedTemplate:
+          errorPattern: "does not match pattern"
+
+  - it: rejects float cnpgDatabase.instances
+    set:
+      cnpgDatabase:
+        instances: 1.5
+    asserts:
+      - failedTemplate:
+          errorPattern: "got number, want integer"
+
+  - it: rejects undeclared validation field
+    set:
+      validation:
+        extra: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "additional properties"
