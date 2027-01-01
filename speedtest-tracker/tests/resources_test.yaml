@@ -5,6 +5,7 @@ templates:
   - certificate.yaml
   - middleware.yaml
   - networkpolicy.yaml
+  - deployment.yaml
   - tests/test-e2e.yaml
 release:
   name: speedtest-tracker
@@ -57,6 +58,18 @@ tests:
       - hasDocuments:
           count: 1
         template: networkpolicy.yaml
+
+  - it: renders deployment with Recreate strategy and v1.19.0-ls192
+    template: deployment.yaml
+    asserts:
+      - isKind:
+          of: Deployment
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: lscr.io/linuxserver/speedtest-tracker:v1.19.0-ls192
 
   - it: renders hardened helm test pod
     template: tests/test-e2e.yaml
