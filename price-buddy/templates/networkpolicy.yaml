@@ -43,14 +43,18 @@ spec:
           port: 53
     {{- if .Values.scraper.enabled }}
     - to:
-        - podSelector: {}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: price-buddy-scraper
       ports:
         - protocol: TCP
           port: {{ int .Values.scraper.service.port }}
     {{- end }}
     {{- if .Values.perconaMySQLDatabase.enabled }}
     - to:
-        - podSelector: {}
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: percona-xtradb-cluster
       ports:
         - protocol: TCP
           port: 3306

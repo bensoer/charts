@@ -119,7 +119,7 @@ traefik:
       referrerPolicy: strict-origin-when-cross-origin
 
 networkPolicy:
-  enabled: false
+  enabled: true
   traefikNamespaceSelector:
     kubernetes.io/metadata.name: traefik
   traefikPodSelector:
